@@ -45,6 +45,20 @@ The exact behavior depends on the device model and MIUI / HyperOS release. The a
 - Android 8.0 (API 26) or newer.
 - A Xiaomi / HyperOS device that supports back tap and allows the gesture to be mapped to mute.
 
+## Device compatibility
+
+Compatibility is capability-based rather than guaranteed by a single Android version. The trigger path requires all of the following:
+
+| Environment | Support status | Notes |
+| --- | --- | --- |
+| Android 8.0+ | Build/runtime target | The app declares `minSdk 26`; vendor background policies still apply. |
+| Xiaomi device with a back-tap setting | Required | The device must expose back tap and allow it to be mapped to **Mute**. |
+| MIUI / HyperOS with the accessibility service enabled | Required | The service must be allowed to run and control the mute state. |
+| Autostart and battery restrictions | Device-dependent | Enable the vendor's autostart and unrestricted-battery options for more reliable delivery. |
+| Other Android vendors or devices without the mute mapping | Not supported by default | Android has no portable API for this vendor-specific gesture bridge. |
+
+The repository does not claim universal support for a particular Xiaomi model or HyperOS release. When reporting compatibility, include the exact device model, Android version, MIUI / HyperOS version, whether back tap can be mapped to mute, and whether the service remains active in the background.
+
 ## Build from source
 
 ```bash
@@ -60,6 +74,8 @@ On Windows:
 ```
 
 The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+
+GitHub Actions runs the same `assembleDebug` task with Gradle 8.5 on every push and pull request targeting `main`. The workflow artifact is available from the completed Actions run.
 
 ## Setup
 
@@ -105,10 +121,9 @@ When proposing a change, keep the app local-first, avoid adding telemetry withou
 
 ## Roadmap
 
-- Add a documented device/version compatibility matrix.
-- Add automated Android build verification in GitHub Actions.
 - Add focused tests for request configuration, log retention, and retry/error handling.
 - Publish versioned release APKs with checksums and change notes.
+- Expand the compatibility matrix with community-verified device reports.
 
 ## License
 

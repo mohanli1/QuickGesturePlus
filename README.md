@@ -39,6 +39,18 @@ apksigner verify --print-certs QuickGesturePlus-v3.3-release.apk
 - **小米 / Redmi HyperOS**：在系统「背部轻敲」里，动作可选「打开应用」→ 用方式 A；只有「静音 / 振动 / 响铃」→ 用方式 B。两条链路都已原生适配。
 - **其他品牌 / 原生 Android**：没有系统背部轻敲也能用——用系统快捷方式、手势 / 侧键映射、或 Tasker / MacroDroid 等自动化调用 `hycustomjump://jump`，走方式 A。要用方式 B，需要有办法把某个动作切到静音 / 振动，并留意误触抑制包名只匹配 HyperOS 的界面组件。
 
+## 与原项目的区别
+
+| | XiaoMiBackTapHTTP（原项目） | 快捷手势+（本项目） |
+|---|---|---|
+| 触发后动作 | 发送自定义 HTTP 请求 | 打开任意 URL Scheme（默认 `likejz://ai-scan`） |
+| 适用设备 | 小米 / Redmi 背部轻敲（静音） | 方式 A 适用于任意 Android 8.0+ 触发源；方式 B 监听静音广播（HyperOS 原生适配） |
+| 网络权限 | 需要联网 | **不申请 `INTERNET` 权限，全程离线** |
+| 界面 | 传统布局 | Miuix（HyperOS 风格）Compose UI，深浅色自适应 |
+| 触发方式 | 固定 | 应用内切换「静音触发」/「打开应用跳转」 |
+| 无障碍保活 | 无 | Root / Shizuku 守护脚本、开机自启、一键修复 |
+| 外部调用 | 无 | `hycustomjump://jump` 静默跳转、`hycustomjump://open` 打开设置 |
+
 ## 原理
 
 本应用不采集手势、不常驻传感器，只负责接收「触发」并打开 URL Scheme：

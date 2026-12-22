@@ -1,4 +1,4 @@
-package com.backtap.httpfire
+package com.mohanli1.quickgestureplus
 
 import android.accessibilityservice.AccessibilityService
 import android.app.NotificationChannel
@@ -50,7 +50,7 @@ class BackTapAccessibilityService : AccessibilityService() {
         private const val NOTIFICATION_ID = 1
 
         // 通知栏切换按钮的广播 Action
-        const val ACTION_TOGGLE = "com.backtap.httpfire.ACTION_TOGGLE"
+        const val ACTION_TOGGLE = "com.mohanli1.quickgestureplus.ACTION_TOGGLE"
 
         /** 服务实例是否存活（内存中） */
         var isRunning = false

@@ -1,4 +1,4 @@
-package com.backtap.httpfire
+package com.mohanli1.quickgestureplus
 
 import android.app.ActivityManager
 import android.content.Context
@@ -23,7 +23,7 @@ import top.yukonga.miuix.kmp.theme.lightColorScheme
 class MainActivity : ComponentActivity() {
 
     companion object {
-        const val ACTION_OPEN_UI = "com.backtap.httpfire.action.OPEN_UI"
+        const val ACTION_OPEN_UI = "com.mohanli1.quickgestureplus.action.OPEN_UI"
         const val EXTRA_OPEN_UI = "open_ui"
         private const val KEY_UI_ONCE = "ui_opened_once"
         private const val PREFS = "backtap_config"

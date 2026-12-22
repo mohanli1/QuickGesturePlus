@@ -1,4 +1,4 @@
-package com.backtap.httpfire
+package com.mohanli1.quickgestureplus
 
 import android.content.Context
 import android.content.pm.PackageManager
@@ -21,9 +21,9 @@ import java.util.concurrent.TimeUnit
 object KeepAlive {
 
     const val COMPONENT =
-        "com.backtap.httpfire/com.backtap.httpfire.BackTapAccessibilityService"
+        "com.mohanli1.quickgestureplus/com.mohanli1.quickgestureplus.BackTapAccessibilityService"
 
-    private const val GUARD_PATH = "/data/local/tmp/hy_custom_jump_guard.sh"
+    private const val GUARD_PATH = "/data/local/tmp/quickgesture_guard.sh"
     private const val SETTINGS = "/system/bin/settings"
 
     data class ShellResult(val code: Int, val out: String)
@@ -151,7 +151,7 @@ object KeepAlive {
         get() = """
             #!/system/bin/sh
             COMP="$COMPONENT"
-            PIDFILE="/data/local/tmp/hy_custom_jump_guard_§(id -u).pid"
+            PIDFILE="/data/local/tmp/quickgesture_guard_§(id -u).pid"
             if [ -f "§PIDFILE" ]; then
               OLD=§(cat "§PIDFILE" 2>/dev/null)
               if [ -n "§OLD" ] && kill -0 "§OLD" 2>/dev/null; then
@@ -261,16 +261,16 @@ object KeepAlive {
     }
 
     private fun stopGuardInternal(): ShellResult {
-        val killCmd = "for f in /data/local/tmp/hy_custom_jump_guard_*.pid; do " +
+        val killCmd = "for f in /data/local/tmp/quickgesture_guard_*.pid; do " +
             "[ -f \"\$f\" ] || continue; " +
             "kill \$(cat \"\$f\" 2>/dev/null) 2>/dev/null; rm -f \"\$f\" 2>/dev/null; " +
-            "done; pkill -f hy_custom_jump_guard.sh 2>/dev/null; echo STOPPED"
+            "done; pkill -f quickgesture_guard.sh 2>/dev/null; echo STOPPED"
         return exec(killCmd)
     }
 
     /** 当前是否有守护进程存活 */
     fun isGuardRunning(): Boolean {
-        val cmd = "for f in /data/local/tmp/hy_custom_jump_guard_*.pid; do " +
+        val cmd = "for f in /data/local/tmp/quickgesture_guard_*.pid; do " +
             "[ -f \"\$f\" ] || continue; " +
             "p=\$(cat \"\$f\" 2>/dev/null); " +
             "[ -n \"\$p\" ] && kill -0 \"\$p\" 2>/dev/null && { echo RUNNING; exit 0; }; " +

@@ -1,4 +1,4 @@
-package com.backtap.httpfire
+package com.mohanli1.quickgestureplus
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -781,6 +781,7 @@ fun HomeScreen() {
                         }
                     }
                     InfoRow(label = "版本", value = "v$versionName")
+                    InfoRow(label = "包名", value = ctx.packageName)
                     InfoRow(
                         label = "开源协议",
                         value = "MIT License",

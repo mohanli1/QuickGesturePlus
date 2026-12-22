@@ -12,15 +12,15 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace 'com.backtap.httpfire'
+    namespace 'com.mohanli1.quickgestureplus'
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.backtap.httpfire"
+        applicationId "com.mohanli1.quickgestureplus"
         minSdk 26
         targetSdk 34
-        versionCode 11
-        versionName "3.5"
+        versionCode 12
+        versionName "3.6"
     }
 
     signingConfigs {

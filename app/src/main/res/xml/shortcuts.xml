@@ -7,9 +7,9 @@
         android:shortcutShortLabel="@string/shortcut_open_settings_short"
         android:shortcutLongLabel="@string/shortcut_open_settings_long">
         <intent
-            android:action="com.backtap.httpfire.action.OPEN_UI"
-            android:targetPackage="com.backtap.httpfire"
-            android:targetClass="com.backtap.httpfire.MainActivity" />
+            android:action="com.mohanli1.quickgestureplus.action.OPEN_UI"
+            android:targetPackage="com.mohanli1.quickgestureplus"
+            android:targetClass="com.mohanli1.quickgestureplus.MainActivity" />
         <categories android:name="android.shortcut.conversation" />
     </shortcut>
     <shortcut
@@ -21,8 +21,8 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:data="hycustomjump://jump"
-            android:targetPackage="com.backtap.httpfire"
-            android:targetClass="com.backtap.httpfire.MainActivity" />
+            android:targetPackage="com.mohanli1.quickgestureplus"
+            android:targetClass="com.mohanli1.quickgestureplus.MainActivity" />
         <categories android:name="android.shortcut.conversation" />
     </shortcut>
 </shortcuts>

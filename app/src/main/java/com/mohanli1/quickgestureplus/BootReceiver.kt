@@ -1,4 +1,4 @@
-package com.backtap.httpfire
+package com.mohanli1.quickgestureplus
 
 import android.content.BroadcastReceiver
 import android.content.Context

@@ -11,15 +11,15 @@
 
 ## 下载安装
 
-- 安装包见 [Releases](https://github.com/mohanli1/QuickGesturePlus/releases)，下载 `QuickGesturePlus-v3.5-release.apk`。
-- **签名说明**：v3.3 起使用作者自有签名（不再使用公开测试密钥）。v3.2 及更早版本无法直接覆盖，需先卸载旧版再安装，旧版设置与日志会被清空。
+- 安装包见 [Releases](https://github.com/mohanli1/QuickGesturePlus/releases)，下载 `QuickGesturePlus-v3.6-release.apk`。
+- **升级说明**：v3.3 起改用作者自有签名；v3.6 起包名改为 `com.mohanli1.quickgestureplus`。由于包名变化，安装 v3.6 前请先卸载旧版（v3.5 及更早），旧版设置与日志不会迁移，装完重新填写跳转目标即可；v3.6 起同包名、同签名可直接覆盖后续版本。
 
 ### 校验签名
 
 仓库根目录附有公钥证书 [`quickgesture-cert.pem`](quickgesture-cert.pem)（**不含私钥**）。下载 APK 后可核对签发证书：
 
 ```bash
-apksigner verify --print-certs QuickGesturePlus-v3.5-release.apk
+apksigner verify --print-certs QuickGesturePlus-v3.6-release.apk
 # 期望的证书 SHA-256（v3.3 起）：
 # a511d458487825b9daa9185720ce8a9478fb2ec6dace61519e0f0aeb6ce2b23d
 ```
@@ -68,7 +68,7 @@ apksigner verify --print-certs QuickGesturePlus-v3.5-release.apk
 - 轻敲监听开关（方式 B，也可在通知栏暂停 / 恢复）；通知栏常驻通知只显示运行状态（监听中 / 已暂停 / 打开应用跳转），不显示跳转目标或 scheme。
 - 兼容模式：轻敲后铃声变成「振动」也算触发（默认开启，适配部分 HyperOS 机型）。
 - 后台保活：
-  - Root：`su` 启动独立守护脚本 `/data/local/tmp/hy_custom_jump_guard.sh`，每 10 秒检查一次 `enabled_accessibility_services` 与 `accessibility_enabled`，被系统清掉后自动写回。
+  - Root：`su` 启动独立守护脚本 `/data/local/tmp/quickgesture_guard.sh`，每 10 秒检查一次 `enabled_accessibility_services` 与 `accessibility_enabled`，被系统清掉后自动写回。
   - Shizuku：以 shell（uid 2000）身份执行同一脚本 / 一次性修复，不需要 App 常驻。
   - 支持开机自动拉起守护（需自启动权限）。
 - 一键修复无障碍、诊断日志（落盘保留 7 天，可复制）。
@@ -105,11 +105,11 @@ apksigner verify --print-certs QuickGesturePlus-v3.5-release.apk
 
 ## 已知限制
 
-- 应用包名沿用原项目 `com.backtap.httpfire`；v3.3 起签名更换，与 v3.2 及更早版本无法覆盖安装，需先卸载旧版；v3.3 及之后同签名可直接覆盖。
+- 应用包名自 v3.6 起改为 `com.mohanli1.quickgestureplus`（v3.5 及更早沿用原项目的 `com.backtap.httpfire`）。包名变化后系统视为新应用：旧版不会自动覆盖，需先卸载旧版再安装，设置与日志不会迁移；v3.6 起同包名、同签名可直接覆盖。
 - **方式 B 的固有限制**：手机本来处于静音时，轻敲会切回响铃而不触发；手动在控制中心点静音或用音量键切到振动会被当成一次触发，这是铃声广播方案无法区分来源导致的。方式 A 不受此限制。
 - 非 HyperOS 设备使用方式 B 时，误触过滤只匹配 HyperOS 的系统 UI 包名（`com.android.systemui` / `com.miui.securitycenter` / `com.miui.powerkeeper`），从控制中心手动静音可能被误判；建议优先方式 A。
 - HyperOS 背部轻敲没有「打开应用」入口，只能走方式 B；若某机型连「静音」选项也没有，可改用系统快捷方式或自动化指向本应用（方式 A，脱离背部轻敲）。
-- 守护脚本位于 `/data/local/tmp/hy_custom_jump_guard.sh`，停止守护时会被结束并清理。
+- 守护脚本位于 `/data/local/tmp/quickgesture_guard.sh`，停止守护时会被结束并清理。
 - 系统升级或重启后可能要求重新授权（无障碍、后台弹出界面、自启动等）。
 - v3.3 起更换签名，升级需先卸载旧版（见「下载安装」）。
 
@@ -119,7 +119,7 @@ apksigner verify --print-certs QuickGesturePlus-v3.5-release.apk
 
 | 风险 | 说明 | 规避方式 |
 |---|---|---|
-| 无障碍权限敏感 | Android 的无障碍服务可读取界面内容。本应用已声明 `canRetrieveWindowContent=false`，只监听铃声模式广播和音量键事件，不读取窗口内容、不截屏 | 只从本仓库或可信来源安装；核对包名 `com.backtap.httpfire` 与签名；不使用时在系统设置关闭无障碍 |
+| 无障碍权限敏感 | Android 的无障碍服务可读取界面内容。本应用已声明 `canRetrieveWindowContent=false`，只监听铃声模式广播和音量键事件，不读取窗口内容、不截屏 | 只从本仓库或可信来源安装；核对包名 `com.mohanli1.quickgestureplus` 与签名；不使用时在系统设置关闭无障碍 |
 | Root / Shizuku 守护 | 脚本以 Root 或 shell（uid 2000）身份每 10 秒检查一次 `accessibility_enabled` 与 `enabled_accessibility_services`，被系统清掉时写回本应用条目 | 脚本只维护本应用自己的条目、保留其他无障碍服务，源码见 `KeepAlive.kt` 可自行审阅；仅在无障碍被系统回收时开启，不用时在应用内「停止守护」；Root 权限建议只授予可信设备 |
 | 外部应用触发 | 任何应用都可调用 `hycustomjump://jump`；在「打开应用跳转」模式下，桌面图标 / 轻敲也会立即执行跳转 | 只设置可信的 URL Scheme；不需要时可关闭监听开关（通知栏可暂停）；跳转目标请填官方应用的 scheme，避免打开来历不明的页面 |
 | 误触发（仅方式 B） | 在控制中心手动点静音、或静音状态下调整音量，可能被识别为一次轻敲；系统界面过滤包名只覆盖 HyperOS，其他 ROM 上误触概率更高 | 保持「防误触」开启（音量键 1.2s、系统界面窗口 0.8s 内忽略），并保留 3 秒冷却；非 HyperOS 优先使用方式 A |
@@ -170,7 +170,7 @@ apksigner sign --ks quickgesture.jks --ks-key-alias quickgesture \
 | `SIGNING_KEY_PASSWORD` | key 密码 |
 
 ```bash
-git tag v3.6 && git push origin v3.6
+git tag v3.7 && git push origin v3.7
 ```
 
 - 普通 `main` / PR 由 `.github/workflows/build-apk.yml` 只构建 debug 包，不接触签名密钥。

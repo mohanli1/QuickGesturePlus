@@ -47,6 +47,17 @@ object EventLog {
         Log.i(TAG, msg)
     }
 
+    /** 清空全部日志（内存与落盘文件） */
+    fun clear() {
+        synchronized(lock) {
+            entries.clear()
+            try {
+                logFile()?.delete()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     /** 返回按时间正序排列的日志行（格式：MM-dd HH:mm:ss  msg） */
     fun recent(): List<String> {
         synchronized(lock) {

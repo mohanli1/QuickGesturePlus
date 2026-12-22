@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -309,21 +310,13 @@ fun HomeScreen() {
                 .padding(padding)
                 .imePadding()
         ) {
-            SegmentedTabs(
-                tabs = listOf("概览", "保活", "更多"),
-                selected = tab,
-                onSelect = { tab = it },
-                modifier = Modifier
-                    .padding(horizontal = 16.dp)
-                    .padding(top = 6.dp, bottom = 10.dp)
-            )
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp)
-                    .padding(top = 2.dp, bottom = 28.dp),
+                    .padding(top = 10.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 when (tab) {
@@ -732,7 +725,7 @@ fun HomeScreen() {
             }
 
                 }
-                else -> {
+                2 -> {
             // 其他
             Card {
                 Column(Modifier.padding(16.dp)) {
@@ -788,90 +781,27 @@ fun HomeScreen() {
                 }
             }
 
-            // ⑥ 诊断日志
-            Card {
-                Column(Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "诊断日志（保留 7 天）",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            text = "复制",
-                            fontSize = 13.sp,
-                            color = primary,
-                            modifier = Modifier.clickable {
-                                val text = events.asReversed().joinToString("\n")
-                                    .ifBlank { "（暂无事件）" }
-                                val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE)
-                                        as ClipboardManager
-                                cm.setPrimaryClip(ClipData.newPlainText("backtap-log", text))
-                                Toast.makeText(ctx, "已复制日志", Toast.LENGTH_SHORT).show()
-                            }
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    if (events.isEmpty()) {
-                        Text(
-                            text = "暂无事件。开启无障碍后轻敲背部试试。",
-                            fontSize = 12.sp,
-                            color = summaryColor
-                        )
-                    } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            events.asReversed().take(8).forEach { line ->
-                                Text(
-                                    text = line,
-                                    fontSize = 11.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    color = MiuixTheme.colorScheme.onSurfaceSecondary,
-                                    lineHeight = 15.sp
-                                )
-                            }
-                        }
-                    }
                 }
+                3 -> {
+                    AboutTab(
+                        events = events,
+                        onRefreshLogs = { events = BackTapAccessibilityService.getEvents() },
+                        onShowLicense = { showLicense = true }
+                    )
+                }
+            }
             }
 
-            // ⑦ 关于与开源
-            Card {
-                Column(Modifier.padding(16.dp)) {
-                    Text("关于与开源", fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                    Spacer(Modifier.height(8.dp))
-                    val versionName = remember {
-                        try {
-                            ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "3.3"
-                        } catch (_: Exception) {
-                            "3.3"
-                        }
-                    }
-                    InfoRow(label = "版本", value = "v$versionName")
-                    InfoRow(label = "包名", value = ctx.packageName)
-                    InfoRow(
-                        label = "开源协议",
-                        value = "MIT License",
-                        onClick = { showLicense = true }
-                    )
-                    InfoRow(
-                        label = "项目仓库",
-                        value = "github.com/mohanli1/QuickGesturePlus",
-                        onClick = { openUrl(ctx, "https://github.com/mohanli1/QuickGesturePlus") }
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = "基于 JiXiangKing80/XiaoMiBackTapHTTP 改造，沿用「背部轻敲绑定静音 → 无障碍监听铃声广播」的思路。" +
-                                "感谢原作者 JiXiangKing80，以及 Miuix、Shizuku 等开源项目。原项目的版权声明与 MIT 许可条款完整保留。",
-                        fontSize = 12.sp,
-                        lineHeight = 18.sp,
-                        color = summaryColor
-                    )
-                }
-            }
-                }
-                }
-            }
+            // 底部标签栏：放在屏幕下方，单手更好点
+            SegmentedTabs(
+                tabs = listOf("概览", "保活", "更多", "关于"),
+                selected = tab,
+                onSelect = { tab = it },
+                modifier = Modifier
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 8.dp, bottom = 12.dp)
+            )
         }
     }
 

@@ -1,6 +1,6 @@
 # 快捷手势+
 
-**Android 8.0+ 的「轻敲 / 手势 → URL Scheme」快捷启动工具**（Miuix UI），纯本地、不联网。
+**Android 8.0+ 的「轻敲 / 手势 → URL Scheme」快捷启动工具**（Miuix UI），纯本地运行；除「关于 → 检查更新」访问 GitHub Releases 外不联网。
 
 把系统手势（小米 / Redmi HyperOS 的背部轻敲，或其他系统的快捷方式、手势映射、自动化触发）变成打开任意 URL Scheme 的快捷指令（默认 `likejz://ai-scan`）。不需要 Root 即可使用；可选 Root / Shizuku 保活无障碍。
 
@@ -77,7 +77,8 @@ apksigner verify --print-certs QuickGesturePlus-v3.6-release.apk
 - 误触抑制（仅方式 B）：音量键 / 系统界面窗口出现时判定为手动静音，不触发跳转（默认开启）。
 - 外部调用：`hycustomjump://jump` 静默跳转，`hycustomjump://open` 打开设置。
 - 多任务界面隐藏：最近任务列表不显示本应用（「更多」页可开关）。
-- 「更多 → 关于与开源」：显示版本号、项目仓库地址、MIT 协议全文与原作者致谢。
+- 「关于」页（底部标签栏第 4 项）：应用信息与版本、项目主页、检查更新（GitHub Releases）、开源协议、静音项目致敬与致谢、诊断日志（复制 / 清空）。
+- 底部标签栏：概览 / 保活 / 更多 / 关于，方便单手点击。
 
 ## 使用
 
@@ -125,7 +126,7 @@ apksigner verify --print-certs QuickGesturePlus-v3.6-release.apk
 | Root / Shizuku 守护 | 脚本以 Root 或 shell（uid 2000）身份每 10 秒检查一次 `accessibility_enabled` 与 `enabled_accessibility_services`，被系统清掉时写回本应用条目 | 脚本只维护本应用自己的条目、保留其他无障碍服务，源码见 `KeepAlive.kt` 可自行审阅；仅在无障碍被系统回收时开启，不用时在应用内「停止守护」；Root 权限建议只授予可信设备 |
 | 外部应用触发 | 任何应用都可调用 `hycustomjump://jump`；在「打开应用跳转」模式下，桌面图标 / 轻敲也会立即执行跳转 | 只设置可信的 URL Scheme；不需要时可关闭监听开关（通知栏可暂停）；跳转目标请填官方应用的 scheme，避免打开来历不明的页面 |
 | 误触发（仅方式 B） | 在控制中心手动点静音、或静音状态下调整音量，可能被识别为一次轻敲；系统界面过滤包名只覆盖 HyperOS，其他 ROM 上误触概率更高 | 保持「防误触」开启（音量键 1.2s、系统界面窗口 0.8s 内忽略），并保留 3 秒冷却；非 HyperOS 优先使用方式 A |
-| 诊断日志 | 日志仅保存在本机 `filesDir/events.log`，保留 7 天、最多 3000 条，记录铃声模式变化与触发结果，不含窗口内容或输入内容 | 不联网、不上传；复制并分享日志前请自行检查其中是否含有敏感时间信息 |
+| 诊断日志 | 日志仅保存在本机 `filesDir/events.log`，保留 7 天、最多 3000 条，记录铃声模式变化与触发结果，不含窗口内容或输入内容 | 不上传；复制并分享日志前请自行检查其中是否含有敏感时间信息 |
 | 签名密钥 | 仓库不包含私钥；`quickgesture.jks` 与 `keystore.properties` 仅在作者本地与 CI Secrets 保存（已被 `.gitignore` 排除） | 自行构建请生成并备份自己的密钥（丢失将无法覆盖升级）；不要把 keystore 与密码提交到公开仓库 |
 | 开机自启与后台弹出界面 | 为保活与静默跳转使用的系统权限 | 如不需要可在「更多」中关闭相关开关与「多任务隐藏」 |
 
@@ -172,7 +173,7 @@ apksigner sign --ks quickgesture.jks --ks-key-alias quickgesture \
 | `SIGNING_KEY_PASSWORD` | key 密码 |
 
 ```bash
-git tag v3.7 && git push origin v3.7
+git tag v3.8 && git push origin v3.8
 ```
 
 - 普通 `main` / PR 由 `.github/workflows/build-apk.yml` 只构建 debug 包，不接触签名密钥。

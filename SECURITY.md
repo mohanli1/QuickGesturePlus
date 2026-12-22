@@ -15,7 +15,7 @@ If private advisories are not available for your account or repository view, con
 Please include, when safe to share:
 
 - the affected version or commit;
-- the device model and Android / MIUI / HyperOS version;
+- the device model, Android version, and vendor ROM (e.g. HyperOS, stock Android, other OEM skins);
 - a concise description of the impact;
 - reproducible steps or a minimal proof of concept;
 - relevant logs with secrets and personal data removed.

@@ -1,6 +1,6 @@
 # 快捷手势+
 
-**Android 8.0+ 的「轻敲 / 手势 → URL Scheme」快捷启动工具**（Miuix UI），纯本地运行；除「关于 → 检查更新」访问 GitHub Releases 外不联网。
+**Android 8.0+ 的「轻敲 / 手势 → URL Scheme」快捷启动工具**（Miuix UI），纯本地运行；除「检查更新」访问 Gitee / GitHub Releases 外不联网。
 
 把系统手势（小米 / Redmi HyperOS 的背部轻敲，或其他系统的快捷方式、手势映射、自动化触发）变成打开任意 URL Scheme 的快捷指令（默认 `likejz://ai-scan`）。不需要 Root 即可使用；可选 Root / Shizuku 保活无障碍。
 
@@ -11,7 +11,8 @@
 
 ## 下载安装
 
-- 安装包见 [Releases](https://github.com/mohanli1/QuickGesturePlus/releases)，下载 `QuickGesturePlus-v3.9-release.apk`。
+- 安装包见 [GitHub Releases](https://github.com/mohanli1/QuickGesturePlus/releases) 或 [Gitee Releases](https://gitee.com/mohanli1/QuickGesturePlus/releases)，下载 `QuickGesturePlus-vX.Y-release.apk`。
+- 国内镜像仓库：[gitee.com/mohanli1/QuickGesturePlus](https://gitee.com/mohanli1/QuickGesturePlus)。
 - **升级说明**：v3.3 起改用作者自有签名；v3.6 起包名改为 `com.mohanli1.quickgestureplus`。由于包名变化，安装 v3.6 前请先卸载旧版（v3.5 及更早），旧版设置与日志不会迁移，装完重新填写跳转目标即可；v3.6 起同包名、同签名可直接覆盖后续版本。
 
 ### 校验签名
@@ -19,7 +20,7 @@
 仓库根目录附有公钥证书 [`quickgesture-cert.pem`](quickgesture-cert.pem)（**不含私钥**）。下载 APK 后可核对签发证书：
 
 ```bash
-apksigner verify --print-certs QuickGesturePlus-v3.9-release.apk
+apksigner verify --print-certs QuickGesturePlus-v4.0-release.apk
 # 期望的证书 SHA-256（v3.3 起）：
 # a511d458487825b9daa9185720ce8a9478fb2ec6dace61519e0f0aeb6ce2b23d
 ```
@@ -77,7 +78,7 @@ apksigner verify --print-certs QuickGesturePlus-v3.9-release.apk
 - 误触抑制（仅方式 B）：音量键 / 系统界面窗口出现时判定为手动静音，不触发跳转（默认开启）。
 - 外部调用：`hycustomjump://jump` 静默跳转，`hycustomjump://open` 打开设置。
 - 多任务界面隐藏：最近任务列表不显示本应用（「更多」页可开关）。
-- 「关于」页（底部标签栏第 4 项）：应用信息与版本、项目主页、检查更新（GitHub Releases）、开源协议、静音项目致敬与致谢、诊断日志（复制 / 清空）。
+- 「关于」页（底部标签栏第 4 项）：应用信息与版本、项目主页、检查更新（优先 Gitee，回退 GitHub；打开 App 自动检查并弹窗提示，可浏览器或 App 内下载安装）、开源协议、静音项目致敬与致谢、诊断日志（复制 / 清空）。
 - 底部标签栏：概览 / 保活 / 更多 / 关于，方便单手点击。
 
 ## 使用
@@ -173,7 +174,7 @@ apksigner sign --ks quickgesture.jks --ks-key-alias quickgesture \
 | `SIGNING_KEY_PASSWORD` | key 密码 |
 
 ```bash
-git tag v3.9 && git push origin v3.9
+git tag v4.0 && git push origin v4.0
 ```
 
 - 普通 `main` / PR 由 `.github/workflows/build-apk.yml` 只构建 debug 包，不接触签名密钥。

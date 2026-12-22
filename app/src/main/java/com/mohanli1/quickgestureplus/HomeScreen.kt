@@ -100,10 +100,21 @@ fun HomeScreen() {
     var busy by remember { mutableStateOf("") }
     var shizukuTick by remember { mutableStateOf(0) }
     var showLicense by remember { mutableStateOf(false) }
+    var launchUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
     var perms by remember { mutableStateOf(PermissionChecks.snapshot(ctx)) }
 
     val summaryColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
     val primary = MiuixTheme.colorScheme.primary
+
+    // 打开 App 自动检查更新：有新版本只弹窗提示，不自动下载
+    LaunchedEffect(Unit) {
+        if (!UpdateAutoCheck.checkedThisProcess) {
+            UpdateAutoCheck.checkedThisProcess = true
+            delay(600)
+            val result = withContext(Dispatchers.IO) { UpdateChecker.check(ctx) }
+            if (result is UpdateResult.Newer) launchUpdate = result.info
+        }
+    }
 
     // 每秒刷新运行状态、权限检查与日志
     LaunchedEffect(Unit) {
@@ -831,6 +842,15 @@ fun HomeScreen() {
                 }
             }
         }
+    }
+
+    val pendingUpdate = launchUpdate
+    if (pendingUpdate != null) {
+        UpdateDialog(
+            info = pendingUpdate,
+            currentVersion = UpdateChecker.currentVersion(ctx),
+            onDismiss = { launchUpdate = null }
+        )
     }
 }
 

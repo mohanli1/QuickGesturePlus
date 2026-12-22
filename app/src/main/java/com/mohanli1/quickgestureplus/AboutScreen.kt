@@ -47,6 +47,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.HorizontalDivider
 
 private const val QG_REPO_URL = "https://github.com/mohanli1/QuickGesturePlus"
+private const val QG_GITEE_URL = "https://gitee.com/mohanli1/QuickGesturePlus"
 private const val QG_BACKTAP_URL = "https://github.com/JiXiangKing80/XiaoMiBackTapHTTP"
 private const val QG_MIUIX_URL = "https://github.com/miuix-kotlin-multiplatform/miuix"
 private const val QG_SHIZUKU_URL = "https://github.com/RikkaApps/Shizuku"
@@ -70,7 +71,8 @@ fun AboutTab(
     var updateBusy by remember { mutableStateOf(false) }
     var updateText by remember { mutableStateOf("") }
     var updateColor by remember { mutableStateOf(summaryColor) }
-    var newVersionUrl by remember { mutableStateOf<String?>(null) }
+    var foundUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
+    var showUpdateDialog by remember { mutableStateOf(false) }
 
     fun checkUpdate() {
         if (updateBusy) return
@@ -78,14 +80,15 @@ fun AboutTab(
             updateBusy = true
             updateText = "正在检查更新…"
             updateColor = summaryColor
-            newVersionUrl = null
+            foundUpdate = null
             val result = withContext(Dispatchers.IO) { UpdateChecker.check(ctx) }
             updateBusy = false
             when (result) {
                 is UpdateResult.Newer -> {
-                    updateText = "发现新版本 v${result.version}（当前 v$version）"
+                    foundUpdate = result.info
+                    showUpdateDialog = true
+                    updateText = "发现新版本 v${result.info.version}（当前 v$version · ${result.info.source}）"
                     updateColor = primary
-                    newVersionUrl = result.url
                 }
                 UpdateResult.Latest -> {
                     updateText = "已是最新版本（v$version）"
@@ -180,15 +183,15 @@ fun AboutTab(
                             color = updateColor,
                             modifier = Modifier.weight(1f)
                         )
-                        val url = newVersionUrl
-                        if (url != null) {
+                        val info = foundUpdate
+                        if (info != null) {
                             Text(
-                                text = "前往下载 ›",
+                                text = "查看更新 ›",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = primary,
                                 modifier = Modifier
-                                    .clickable { openUrl(url) }
+                                    .clickable { showUpdateDialog = true }
                                     .padding(start = 8.dp)
                             )
                         }
@@ -196,7 +199,7 @@ fun AboutTab(
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "除「检查更新」访问 GitHub Releases 获取版本号外不联网，不上传任何本机数据。",
+                    text = "除「检查更新」访问 Gitee / GitHub Releases 获取版本号与更新说明外不联网，不上传任何本机数据。",
                     fontSize = 11.sp,
                     lineHeight = 16.sp,
                     color = summaryColor
@@ -226,13 +229,18 @@ fun AboutTab(
                     onClick = { openUrl(QG_REPO_URL) }
                 )
                 QgLinkRow(
+                    label = "国内镜像",
+                    value = "gitee.com/mohanli1/QuickGesturePlus",
+                    onClick = { openUrl(QG_GITEE_URL) }
+                )
+                QgLinkRow(
                     label = "开源协议",
                     value = "MIT License",
                     onClick = onShowLicense
                 )
                 QgLinkRow(
                     label = "问题反馈",
-                    value = "GitHub Issues",
+                    value = "GitHub / Gitee Issues",
                     onClick = { openUrl("$QG_REPO_URL/issues") }
                 )
 
@@ -337,6 +345,15 @@ fun AboutTab(
                 }
             }
         }
+    }
+
+    val pending = foundUpdate
+    if (showUpdateDialog && pending != null) {
+        UpdateDialog(
+            info = pending,
+            currentVersion = version,
+            onDismiss = { showUpdateDialog = false }
+        )
     }
 }
 

@@ -19,6 +19,7 @@ captures/
 # Keystore / signing
 *.jks
 *.keystore
+keystore.properties
 
 # Log / temp
 *.log

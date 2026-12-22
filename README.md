@@ -7,6 +7,11 @@
 > 的技术思路，将触发后的动作由发送 HTTP 请求改为打开 URL Scheme。原项目的版权声明与许可条款完整保留，
 > 感谢原作者 JiXiangKing80 的开源工作。
 
+## 下载安装
+
+- 安装包见 [Releases](https://github.com/mohanli1/QuickGesturePlus/releases)，下载 `QuickGesturePlus-v3.3-release.apk`。
+- **签名说明**：v3.3 起使用作者自有签名（不再使用公开测试密钥）。v3.2 及更早版本无法直接覆盖，需先卸载旧版再安装，旧版设置与日志会被清空。
+
 ## 与原项目的区别
 
 | | XiaoMiBackTapHTTP（原项目） | 快捷手势+（本项目） |
@@ -37,6 +42,7 @@
 - Miuix（HyperOS 风格）界面，自动适配深色模式。
 - 自定义跳转目标：任意 URL Scheme，支持保存、测试、恢复默认。
 - 轻敲监听开关（也可在通知栏暂停/恢复）。
+- 通知栏常驻通知只显示运行状态（监听中/已暂停/打开应用跳转），不显示跳转目标或 scheme。
 - 兼容模式：轻敲后铃声变成「振动」也算触发（默认开启，适配部分 HyperOS 机型）。
 - 后台保活：
   - Root：`su` 启动独立守护脚本 `/data/local/tmp/hy_custom_jump_guard.sh`，每 10 秒检查一次
@@ -98,6 +104,7 @@ gradle assembleDebug
   会被当成一次触发，这是铃声广播方案无法区分来源导致的。方式 A 不经过铃声广播，不受此限制。
 - 守护脚本位于 `/data/local/tmp/hy_custom_jump_guard.sh`，停止守护时会被结束并清理。
 - 系统升级或重启后可能要求重新授权（无障碍、后台弹出界面、自启动等）。
+- v3.3 起更换为自有签名：与 v3.2 及更早版本签名不同，无法覆盖安装，需先卸载旧版再装（会清空设置与日志）。
 
 ## 风险提示与规避
 
@@ -110,7 +117,7 @@ gradle assembleDebug
 | 外部应用触发 | 任何应用都可调用 `hycustomjump://jump`；在「打开应用跳转」模式下，桌面图标 / 轻敲也会立即执行跳转 | 只设置可信的 URL Scheme；不需要时可关闭监听开关（通知栏可暂停）；跳转目标请填官方应用的 scheme，避免打开来历不明的页面 |
 | 误触发（仅方式 B） | 在控制中心手动点静音、或静音状态下调整音量，可能被识别为一次轻敲 | 保持「防误触」开启（音量键 1.2s、系统界面窗口 0.8s 内忽略），并保留 3 秒冷却 |
 | 诊断日志 | 日志仅保存在本机 `filesDir/events.log`，保留 7 天、最多 3000 条，记录铃声模式变化与触发结果，不含窗口内容或输入内容 | 不联网、不上传；复制并分享日志前请自行检查其中是否含有敏感时间信息 |
-| 签名密钥 | 仓库中 `quickgesture.jks` 为公开的测试密钥（密码 `android`），仅用于个人安装与覆盖升级 | 仅自行使用/测试；如需公开发布，请更换为自己的密钥并妥善保管；签名变更需卸载重装（会清空应用设置与日志） |
+| 签名密钥 | 仓库不包含任何签名密钥；`quickgesture.jks` 与 `keystore.properties` 仅在作者本地保存（已被 `.gitignore` 排除） | 自行构建请生成并备份自己的密钥（丢失将无法覆盖升级）；不要把 keystore 与密码提交到公开仓库；v3.3 起签名与旧版不同，升级需先卸载 |
 | 开机自启与后台弹出界面 | 为保活与静默跳转使用的系统权限 | 如不需要可在「更多」中关闭相关开关与「多任务隐藏」 |
 
 ## 致谢与许可证
@@ -122,15 +129,30 @@ gradle assembleDebug
 ## 构建与签名
 
 - 配置：Gradle 8.5 + JDK 17 + compileSdk 34。
-- Release 构建使用仓库内的 `quickgesture.jks`（storePassword / keyPassword: `android`，alias: `androiddebugkey`），
-  与早期 debug 包同一把密钥，可直接覆盖安装。
+- Release 签名使用仓库根目录下的 `quickgesture.jks`，凭据从 `keystore.properties` 读取；两者均被 `.gitignore` 排除，不随仓库分发。
+- 自行构建前先生成密钥并写 `keystore.properties`：
+
+```bash
+keytool -genkeypair -v -keystore quickgesture.jks -alias quickgesture \
+  -keyalg RSA -keysize 2048 -validity 10950 \
+  -dname "CN=your-name, OU=QuickGesturePlus, O=your-name, C=CN"
+
+cat > keystore.properties <<EOF
+storeFile=quickgesture.jks
+storePassword=你的密码
+keyAlias=quickgesture
+keyPassword=你的密码
+EOF
+```
+
+- 没有 `keystore.properties` 时 release 构建会产出未签名 APK。
 - Release 包需再做一次 16 KB 页对齐并重签（AGP 8.2 不会自动做）：
 
 ```bash
 gradle assembleRelease
 zipalign -f -P 16 4 app/build/outputs/apk/release/app-release.apk aligned.apk
-apksigner sign --ks quickgesture.jks --ks-pass pass:android --key-pass pass:android \
-  --ks-key-alias androiddebugkey --out QuickGesturePlus-release.apk aligned.apk
+apksigner sign --ks quickgesture.jks --ks-key-alias quickgesture \
+  --ks-pass pass:你的密码 --key-pass pass:你的密码 --out QuickGesturePlus-release.apk aligned.apk
 ```
 
 - 日志保留 7 天；目标 scheme 等在 `AppPrefs`；事件日志在 `EventLog`。

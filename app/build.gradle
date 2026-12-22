@@ -4,6 +4,13 @@ plugins {
     id 'org.jetbrains.kotlin.plugin.compose'
 }
 
+// 签名凭据放在本地 keystore.properties（不入库）
+def keystorePropertiesFile = rootProject.file('keystore.properties')
+def keystoreProperties = new Properties()
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+}
+
 android {
     namespace 'com.backtap.httpfire'
     compileSdk 34
@@ -12,17 +19,18 @@ android {
         applicationId "com.backtap.httpfire"
         minSdk 26
         targetSdk 34
-        versionCode 8
-        versionName "3.2"
+        versionCode 9
+        versionName "3.3"
     }
 
     signingConfigs {
         release {
-            // 沿用同一把密钥，release 包可直接覆盖安装 debug 包（密钥文件随源码提供）
-            storeFile file('../quickgesture.jks')
-            storePassword 'android'
-            keyAlias 'androiddebugkey'
-            keyPassword 'android'
+            if (keystorePropertiesFile.exists()) {
+                storeFile rootProject.file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            }
         }
     }
 
@@ -31,7 +39,9 @@ android {
             // release 不标记 debuggable，系统不会再弹「可调试应用」兼容性警告
             debuggable false
             minifyEnabled false
-            signingConfig signingConfigs.release
+            if (keystorePropertiesFile.exists()) {
+                signingConfig signingConfigs.release
+            }
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }

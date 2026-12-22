@@ -234,10 +234,9 @@ class BackTapAccessibilityService : AccessibilityService() {
         notificationManager.createNotificationChannel(channel)
     }
 
-    /** 构建状态通知 */
+    /** 构建状态通知（不显示跳转目标/指令，避免在通知栏暴露 scheme） */
     private fun buildNotification(): android.app.Notification {
         val monitoring = AppPrefs.isMonitoring(this)
-        val target = AppPrefs.getTargetUri(this)
 
         val toggleIntent = Intent(ACTION_TOGGLE).setPackage(packageName)
         val togglePending = PendingIntent.getBroadcast(
@@ -256,9 +255,9 @@ class BackTapAccessibilityService : AccessibilityService() {
 
         val launcherMode = AppPrefs.getTriggerMode(this) == AppPrefs.MODE_LAUNCHER
         val statusText = when {
-            launcherMode -> "打开应用跳转 · 静默执行 $target"
-            monitoring -> "监听中 · 轻敲打开 $target"
-            else -> "已暂停 · 静音不被拦截"
+            launcherMode -> "轻敲打开应用 · 静默执行"
+            monitoring -> "监听中"
+            else -> "已暂停"
         }
         val toggleText = if (monitoring) "暂停" else "恢复"
 

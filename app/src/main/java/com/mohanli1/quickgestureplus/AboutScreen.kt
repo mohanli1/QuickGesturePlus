@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -119,7 +120,11 @@ fun AboutTab(
                         modifier = Modifier
                             .size(52.dp)
                             .clip(RoundedCornerShape(14.dp))
-                            .background(Color(0xFFE8F1FF)),
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(Color(0xFF4C9CFF), Color(0xFF1765F2))
+                                )
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         Image(

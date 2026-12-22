@@ -799,8 +799,8 @@ fun HomeScreen() {
                 onSelect = { tab = it },
                 modifier = Modifier
                     .navigationBarsPadding()
-                    .padding(horizontal = 16.dp)
-                    .padding(top = 8.dp, bottom = 12.dp)
+                    .padding(horizontal = 12.dp)
+                    .padding(top = 10.dp, bottom = 14.dp)
             )
         }
     }
@@ -858,7 +858,7 @@ private fun SegmentedTabs(
                         if (active) MiuixTheme.colorScheme.primary else Color.Transparent
                     )
                     .clickable { onSelect(index) }
-                    .padding(vertical = 8.dp),
+                    .height(46.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(

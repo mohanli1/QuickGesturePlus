@@ -11,7 +11,7 @@
 
 ## 下载安装
 
-- 安装包见 [Releases](https://github.com/mohanli1/QuickGesturePlus/releases)，下载 `QuickGesturePlus-v3.4-release.apk`。
+- 安装包见 [Releases](https://github.com/mohanli1/QuickGesturePlus/releases)，下载 `QuickGesturePlus-v3.5-release.apk`。
 - **签名说明**：v3.3 起使用作者自有签名（不再使用公开测试密钥）。v3.2 及更早版本无法直接覆盖，需先卸载旧版再安装，旧版设置与日志会被清空。
 
 ### 校验签名
@@ -19,7 +19,7 @@
 仓库根目录附有公钥证书 [`quickgesture-cert.pem`](quickgesture-cert.pem)（**不含私钥**）。下载 APK 后可核对签发证书：
 
 ```bash
-apksigner verify --print-certs QuickGesturePlus-v3.4-release.apk
+apksigner verify --print-certs QuickGesturePlus-v3.5-release.apk
 # 期望的证书 SHA-256（v3.3 起）：
 # a511d458487825b9daa9185720ce8a9478fb2ec6dace61519e0f0aeb6ce2b23d
 ```
@@ -36,8 +36,8 @@ apksigner verify --print-certs QuickGesturePlus-v3.4-release.apk
 | **方式 A：打开应用跳转** | **所有 Android 8.0+ 设备** | 只要能把某个手势 / 快捷方式 / 按键映射 / 桌面图标 / 自动化任务设为启动「快捷手势+」或打开 `hycustomjump://jump`，即可静默执行跳转。不显示界面，不需要无障碍、勿扰或保活 |
 | **方式 B：静音触发** | **小米 / Redmi HyperOS 原生适配并实测；其他 Android 8.0+ 理论可用但未充分测试** | 无障碍监听系统标准 `RINGER_MODE_CHANGED_ACTION` 广播。任何能把触发动作变成「静音 / 振动」的系统或自动化方式都可触发；防误触过滤目前只覆盖 HyperOS 的系统 UI 组件 |
 
-- **小米 / Redmi HyperOS**：在系统「背部轻敲」里，动作可选「打开应用」→ 用方式 A；只有「静音 / 振动 / 响铃」→ 用方式 B。两条链路都已原生适配。
-- **其他品牌 / 原生 Android**：没有系统背部轻敲也能用——用系统快捷方式、手势 / 侧键映射、或 Tasker / MacroDroid 等自动化调用 `hycustomjump://jump`，走方式 A。要用方式 B，需要有办法把某个动作切到静音 / 振动，并留意误触抑制包名只匹配 HyperOS 的界面组件。
+- **小米 / Redmi HyperOS**：系统「背部轻敲」**只提供「静音 / 振动 / 响铃」等系统动作，没有「打开应用」选项**，因此走**方式 B（静音触发）**，这也是本项目原生适配并实测的主路径。
+- **其他厂商 / 原生 Android**：部分厂商（如部分 vivo / OriginOS 机型）的系统快捷手势 / 背部轻敲可直接选「打开应用」，这类机型用**方式 A**，不需要无障碍。没有该选项的机型，可用系统快捷方式、手势 / 侧键映射、桌面图标，或 Tasker / MacroDroid 等自动化调用 `hycustomjump://jump` 触发方式 A。要用方式 B，需要能把某个动作切到静音 / 振动，并留意误触抑制包名只匹配 HyperOS 的界面组件。
 
 ## 与原项目的区别
 
@@ -56,7 +56,7 @@ apksigner verify --print-certs QuickGesturePlus-v3.4-release.apk
 本应用不采集手势、不常驻传感器，只负责接收「触发」并打开 URL Scheme：
 
 - **方式 B**：系统把绑定动作执行后切换铃声模式，发出 `RINGER_MODE_CHANGED_ACTION` 广播。本应用的无障碍服务监听该广播，识别到触发后还原触发前的铃声，再用 `Intent.VIEW` 打开你设置的 URL Scheme。
-- **方式 A**：触发源直接把「快捷手势+」作为目标（HyperOS 背部轻敲的「打开应用」、系统快捷方式、其他应用或自动化调用 `hycustomjump://jump`）。本应用的透明入口收到启动后直接静默执行 URL Scheme 并退出，不依赖无障碍服务。
+- **方式 A**：触发源直接把「快捷手势+」作为目标（支持「打开应用」的系统快捷手势 / 背部轻敲、系统快捷方式、其他应用或自动化调用 `hycustomjump://jump`）。本应用的透明入口收到启动后直接静默执行 URL Scheme 并退出，不依赖无障碍服务。
 
 本应用不读取传感器、不截图、不依赖 HTTP；除方式 B 的铃声广播与误触过滤外不读取任何无障碍事件（`canRetrieveWindowContent=false`）；没有网络权限。
 
@@ -85,11 +85,13 @@ apksigner verify --print-certs QuickGesturePlus-v3.4-release.apk
 
 1. 打开「快捷手势+」→「概览 → 触发方式」切到「打开应用跳转」。
 2. 指定触发源，任选其一：
-   - **小米 / Redmi HyperOS**：设置 → 更多设置 → 快捷手势 → 背部轻敲 → 轻敲两下 → 选择「打开应用」→ 选择「快捷手势+」。
+   - **支持轻敲「打开应用」的机型**（如部分 vivo / OriginOS 机型）：系统快捷手势 / 背部轻敲设置里选择「打开应用」→「快捷手势+」。
    - **其他系统**：用系统快捷方式、手势 / 侧键映射、桌面图标，或自动化 App 的「打开应用」/「打开链接 `hycustomjump://jump`」指向「快捷手势+」。
 3. 完成。触发后静默执行跳转并立即退出；此模式下桌面图标也会静默跳转，进入设置请点通知栏通知或长按图标 →「打开设置」。不需要无障碍服务、勿扰权限或后台保活。
 
-### 方式 B：静音触发（适用于只能把触发动作设为静音的机型 / 系统）
+> 小米 / Redmi HyperOS 的背部轻敲没有「打开应用」选项，请直接使用方式 B；若仍想用方式 A，只能改用系统快捷方式或自动化触发，无法绑定在背部轻敲上。
+
+### 方式 B：静音触发（小米 / HyperOS 及只能把触发动作设为静音的机型）
 
 1. 打开「快捷手势+」→「概览 → 触发方式」切到「静音触发」。
 2. 把触发动作设为「静音」（或「切换响铃、振动和静音」）：
@@ -103,10 +105,10 @@ apksigner verify --print-certs QuickGesturePlus-v3.4-release.apk
 
 ## 已知限制
 
-- 包名保持 `com.backtap.httpfire`，可覆盖安装旧版。
+- 应用包名沿用原项目 `com.backtap.httpfire`；v3.3 起签名更换，与 v3.2 及更早版本无法覆盖安装，需先卸载旧版；v3.3 及之后同签名可直接覆盖。
 - **方式 B 的固有限制**：手机本来处于静音时，轻敲会切回响铃而不触发；手动在控制中心点静音或用音量键切到振动会被当成一次触发，这是铃声广播方案无法区分来源导致的。方式 A 不受此限制。
 - 非 HyperOS 设备使用方式 B 时，误触过滤只匹配 HyperOS 的系统 UI 包名（`com.android.systemui` / `com.miui.securitycenter` / `com.miui.powerkeeper`），从控制中心手动静音可能被误判；建议优先方式 A。
-- HyperOS 旧机型 / 旧版本若背部轻敲既没有「打开应用」也没有「静音」，可改用系统快捷方式或自动化指向本应用（方式 A）。
+- HyperOS 背部轻敲没有「打开应用」入口，只能走方式 B；若某机型连「静音」选项也没有，可改用系统快捷方式或自动化指向本应用（方式 A，脱离背部轻敲）。
 - 守护脚本位于 `/data/local/tmp/hy_custom_jump_guard.sh`，停止守护时会被结束并清理。
 - 系统升级或重启后可能要求重新授权（无障碍、后台弹出界面、自启动等）。
 - v3.3 起更换签名，升级需先卸载旧版（见「下载安装」）。
@@ -168,7 +170,7 @@ apksigner sign --ks quickgesture.jks --ks-key-alias quickgesture \
 | `SIGNING_KEY_PASSWORD` | key 密码 |
 
 ```bash
-git tag v3.5 && git push origin v3.5
+git tag v3.6 && git push origin v3.6
 ```
 
 - 普通 `main` / PR 由 `.github/workflows/build-apk.yml` 只构建 debug 包，不接触签名密钥。

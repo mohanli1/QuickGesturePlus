@@ -73,6 +73,7 @@ private const val REQUEST_SHIZUKU = 10086
 private val OkColor = Color(0xFF34C759)
 private val WarnColor = Color(0xFFFF9F0A)
 private val ErrColor = Color(0xFFFF3B30)
+private val GrayColor = Color(0xFF8E8E93)
 
 @Composable
 fun HomeScreen() {
@@ -98,15 +99,17 @@ fun HomeScreen() {
     var busy by remember { mutableStateOf("") }
     var shizukuTick by remember { mutableStateOf(0) }
     var showLicense by remember { mutableStateOf(false) }
+    var perms by remember { mutableStateOf(PermissionChecks.snapshot(ctx)) }
 
     val summaryColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
     val primary = MiuixTheme.colorScheme.primary
 
-    // 每秒刷新运行状态和日志
+    // 每秒刷新运行状态、权限检查与日志
     LaunchedEffect(Unit) {
         while (true) {
             serviceEnabled = BackTapAccessibilityService.isServiceEnabled(ctx)
             events = BackTapAccessibilityService.getEvents()
+            perms = withContext(Dispatchers.IO) { PermissionChecks.snapshot(ctx) }
             delay(1000)
         }
     }
@@ -285,6 +288,13 @@ fun HomeScreen() {
             delay(700)
             serviceEnabled = BackTapAccessibilityService.isServiceEnabled(ctx)
             rootOk = withContext(Dispatchers.IO) { KeepAlive.hasRoot() }
+        }
+    }
+
+    fun refreshPermissions() {
+        scope.launch {
+            perms = withContext(Dispatchers.IO) { PermissionChecks.snapshot(ctx) }
+            Toast.makeText(ctx, "权限状态已刷新", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -603,10 +613,96 @@ fun HomeScreen() {
                 }
             }
 
-            // ④ 权限与兼容
+            // ③.5 权限检查
             Card {
                 Column(Modifier.padding(16.dp)) {
-                    Text("权限与兼容", fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    Text("权限检查", fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "点某一行可直接去对应设置。若诊断日志有「已发出启动请求」却没跳转，先看「后台弹出界面」是否已允许。",
+                        fontSize = 12.sp,
+                        color = summaryColor,
+                        lineHeight = 17.sp
+                    )
+                    Spacer(Modifier.height(12.dp))
+
+                    StatusLine(
+                        label = "后台弹出界面",
+                        value = perms.backgroundPopup.text,
+                        color = levelColor(perms.backgroundPopup.level),
+                        onClick = { openAppDetails(ctx) }
+                    )
+                    StatusLine(
+                        label = "勿扰权限",
+                        value = perms.dnd.text,
+                        color = levelColor(perms.dnd.level),
+                        onClick = { openDndSettings(ctx) }
+                    )
+                    StatusLine(
+                        label = "电池优化",
+                        value = perms.battery.text,
+                        color = levelColor(perms.battery.level),
+                        onClick = { requestIgnoreBatteryOptimization(ctx) }
+                    )
+                    StatusLine(
+                        label = "自启动",
+                        value = "需手动确认（系统未开放查询）",
+                        color = WarnColor,
+                        onClick = { openAppDetails(ctx) }
+                    )
+                    StatusLine(
+                        label = "通知权限",
+                        value = perms.notifications.text,
+                        color = levelColor(perms.notifications.level),
+                        onClick = { openAppDetails(ctx) }
+                    )
+                    val ringerModeNow = triggerMode == AppPrefs.MODE_RINGER
+                    StatusLine(
+                        label = "无障碍服务",
+                        value = when {
+                            !ringerModeNow -> "当前模式不需要"
+                            serviceEnabled -> "已开启"
+                            else -> "未开启"
+                        },
+                        color = when {
+                            !ringerModeNow -> GrayColor
+                            serviceEnabled -> OkColor
+                            else -> ErrColor
+                        },
+                        onClick = if (ringerModeNow) {
+                            {
+                                try {
+                                    ctx.startActivity(
+                                        Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                } catch (_: Exception) {
+                                }
+                            }
+                        } else null
+                    )
+
+                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(
+                            text = "重新检查",
+                            onClick = { refreshPermissions() },
+                            modifier = Modifier.weight(1f)
+                        )
+                        Button(
+                            text = "应用详情",
+                            onClick = { openAppDetails(ctx) },
+                            submit = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+
+            // ④ 触发与兼容
+            Card {
+                Column(Modifier.padding(16.dp)) {
+                    Text("触发与兼容", fontSize = 16.sp, fontWeight = FontWeight.Medium)
                     Spacer(Modifier.height(8.dp))
                     SuperSwitch(
                         title = "兼容模式",
@@ -632,36 +728,6 @@ fun HomeScreen() {
                         },
                         insideMargin = DpSize(0.dp, 12.dp)
                     )
-                    HorizontalDivider(
-                        thickness = 0.5.dp,
-                        color = MiuixTheme.colorScheme.outline
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            text = "授予「勿扰」权限（还原铃声需要）",
-                            onClick = {
-                                try {
-                                    ctx.startActivity(
-                                        Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
-                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    )
-                                } catch (_: Exception) {
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Button(
-                            text = "应用详情：后台弹出界面 / 自启动",
-                            onClick = { openAppDetails(ctx) },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Button(
-                            text = "忽略电池优化",
-                            onClick = { requestIgnoreBatteryOptimization(ctx) },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
                 }
             }
 
@@ -713,6 +779,7 @@ fun HomeScreen() {
                     GuideStep(
                         title = "常见问题",
                         body = "· 轻敲不触发：静音触发模式看状态是否为「无障碍服务运行中」及诊断日志；打开应用跳转模式确认触发方式已切换且触发源指向的是「快捷手势+」。\n" +
+                                "· 日志有「已发出启动请求」却不跳转：到「保活 → 权限检查」确认「后台弹出界面」已允许（未允许时系统拦截不会报错，日志会在 4 秒后提示「未检测到目标界面」）。\n" +
                                 "· 手动静音也跳转：打开「抑制手动静音误触」（仅静音触发模式）。\n" +
                                 "· 手机原本处于静音/振动时轻敲不触发：先调回响铃。\n" +
                                 "· 后台被杀：打开「后台守护」（Root 或 Shizuku），并允许自启动、后台弹出界面。\n" +
@@ -929,17 +996,23 @@ private fun GuideStep(title: String, body: String) {
 }
 
 @Composable
-private fun StatusLine(label: String, value: String, color: Color) {
+private fun StatusLine(
+    label: String,
+    value: String,
+    color: Color,
+    onClick: (() -> Unit)? = null
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = label,
             fontSize = 14.sp,
-            modifier = Modifier.width(76.dp)
+            modifier = Modifier.width(96.dp)
         )
         Box(
             Modifier
@@ -951,9 +1024,25 @@ private fun StatusLine(label: String, value: String, color: Color) {
             text = value,
             fontSize = 14.sp,
             color = color,
-            fontWeight = FontWeight.Medium
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.weight(1f)
         )
+        if (onClick != null) {
+            Text(
+                text = "›",
+                fontSize = 18.sp,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+            )
+        }
     }
+}
+
+@Composable
+private fun levelColor(level: PermissionChecks.Level): Color = when (level) {
+    PermissionChecks.Level.OK -> OkColor
+    PermissionChecks.Level.WARN -> WarnColor
+    PermissionChecks.Level.BAD -> ErrColor
+    PermissionChecks.Level.NA -> GrayColor
 }
 
 private fun openUrl(ctx: Context, url: String) {
@@ -989,6 +1078,17 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE."""
+
+private fun openDndSettings(ctx: Context) {
+    try {
+        ctx.startActivity(
+            Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    } catch (_: Exception) {
+        Toast.makeText(ctx, "请到通知设置里手动授予勿扰权限", Toast.LENGTH_LONG).show()
+    }
+}
 
 private fun openAppDetails(ctx: Context) {
     try {

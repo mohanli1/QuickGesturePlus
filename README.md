@@ -71,7 +71,9 @@ apksigner verify --print-certs QuickGesturePlus-v3.6-release.apk
   - Root：`su` 启动独立守护脚本 `/data/local/tmp/quickgesture_guard.sh`，每 10 秒检查一次 `enabled_accessibility_services` 与 `accessibility_enabled`，被系统清掉后自动写回。
   - Shizuku：以 shell（uid 2000）身份执行同一脚本 / 一次性修复，不需要 App 常驻。
   - 支持开机自动拉起守护（需自启动权限）。
+- 权限检查（「保活」页）：逐项显示后台弹出界面、勿扰权限、电池优化、自启动、通知权限、无障碍服务状态，点击可直接跳到对应设置；返回后 1 秒内自动刷新。
 - 一键修复无障碍、诊断日志（落盘保留 7 天，可复制）。
+- 跳转结果确认：发出启动请求后若 4 秒内没有目标界面出现，日志会记录「未检测到目标界面」，并提示可能是「后台弹出界面」权限拦截（小米拦截后台启动时不抛异常）。
 - 误触抑制（仅方式 B）：音量键 / 系统界面窗口出现时判定为手动静音，不触发跳转（默认开启）。
 - 外部调用：`hycustomjump://jump` 静默跳转，`hycustomjump://open` 打开设置。
 - 多任务界面隐藏：最近任务列表不显示本应用（「更多」页可开关）。

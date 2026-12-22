@@ -1,6 +1,7 @@
 package com.mohanli1.quickgestureplus
 
 import android.accessibilityservice.AccessibilityService
+import android.app.KeyguardManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -13,6 +14,8 @@ import android.content.pm.ServiceInfo
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
@@ -37,6 +40,9 @@ class BackTapAccessibilityService : AccessibilityService() {
         // 误触抑制时间窗：铃声变化前后这段时间内出现音量键 / 系统界面操作，就认为不是背部轻敲
         private const val MANUAL_KEY_WINDOW_MS = 1200L
         private const val MANUAL_UI_WINDOW_MS = 800L
+
+        // 发出启动请求后，等待目标窗口出现的超时时间
+        private const val LAUNCH_VERIFY_MS = 4000L
 
         // 这些包名出现窗口变化，说明用户在系统界面里操作（音量条、控制中心、电源菜单、锁屏）
         private val SYSTEM_UI_PACKAGES = setOf(
@@ -131,6 +137,16 @@ class BackTapAccessibilityService : AccessibilityService() {
     @Volatile private var lastSystemUiWindowTime = 0L
     @Volatile private var lastSystemUiPkg = ""
 
+    // 启动结果确认：发出启动请求后等待目标窗口出现，超时则记录「可能被拦截」
+    @Volatile private var pendingLaunchAt = 0L
+    @Volatile private var pendingLaunchTarget = ""
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val launchVerifyRunnable = Runnable {
+        if (pendingLaunchAt == 0L) return@Runnable
+        pendingLaunchAt = 0L
+        addEvent("未检测到目标界面(${pendingLaunchTarget})：可能被「后台弹出界面」权限拦截")
+    }
+
     private lateinit var audioManager: AudioManager
     private lateinit var notificationManager: NotificationManager
 
@@ -183,6 +199,12 @@ class BackTapAccessibilityService : AccessibilityService() {
             lastSystemUiWindowTime = System.currentTimeMillis()
             lastSystemUiPkg = pkg
         }
+        // 发出了启动请求：看到其他应用的窗口出现，说明跳转确实生效了
+        if (pendingLaunchAt != 0L && pkg != packageName && pkg !in SYSTEM_UI_PACKAGES) {
+            pendingLaunchAt = 0L
+            mainHandler.removeCallbacks(launchVerifyRunnable)
+            addEvent("跳转已确认：目标界面出现(${pendingLaunchTarget})")
+        }
     }
 
     /** 记录音量键按下（需在配置里声明 flagRequestFilterKeyEvents）；只观察，不拦截按键 */
@@ -204,6 +226,8 @@ class BackTapAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         super.onDestroy()
         isRunning = false
+        pendingLaunchAt = 0L
+        mainHandler.removeCallbacks(launchVerifyRunnable)
         unregisterRingerReceiver()
         unregisterToggleReceiver()
         unregisterPrefsListener()
@@ -489,12 +513,25 @@ class BackTapAccessibilityService : AccessibilityService() {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(target)).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
+        // 小米后台弹出界面未允许时，startActivity 不抛异常，但请求会被系统静默拦截
+        val popup = PermissionChecks.backgroundPopup(this)
+        if (popup.level == PermissionChecks.Level.BAD || popup.level == PermissionChecks.Level.WARN) {
+            addEvent("权限检查：后台弹出界面 ${popup.text}，跳转可能被系统拦截")
+        }
         try {
             startActivity(intent)
             addEvent("已发出启动请求: $target")
         } catch (e: Exception) {
             addEvent("启动失败: ${e.javaClass.simpleName} ${e.message}")
+            return
         }
+        // 设备未锁屏时，等一小会儿确认目标窗口是否真的出现
+        val keyguard = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+        if (keyguard?.isDeviceLocked == true) return
+        pendingLaunchAt = System.currentTimeMillis()
+        pendingLaunchTarget = target
+        mainHandler.removeCallbacks(launchVerifyRunnable)
+        mainHandler.postDelayed(launchVerifyRunnable, LAUNCH_VERIFY_MS)
     }
 
     private fun unregisterRingerReceiver() {

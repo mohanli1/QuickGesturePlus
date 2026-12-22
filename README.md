@@ -1,144 +1,78 @@
-# BackTapHTTP
+# 快捷手势+
 
-BackTapHTTP is an open-source Android utility that turns the back-tap gesture on supported Xiaomi / HyperOS devices into a configurable HTTP request.
+小米 / HyperOS 背部轻敲 → 自定义 URL Scheme 跳转工具（Miuix UI）。
 
-It is designed as a small, local-first bridge for personal automation, smart-home controls, webhooks, and self-hosted services. The app does not provide a cloud backend and does not require an account.
+## 原理
 
-> Xiaomi and HyperOS are trademarks of their respective owners. Device support depends on the system version and vendor configuration.
+背部轻敲两下绑定系统的「静音」动作。系统执行时会把铃声切到静音或振动，并发出
+`RINGER_MODE_CHANGED_ACTION` 广播。本应用的无障碍服务监听该广播，识别到触发后
+还原触发前的铃声，再用 `Intent.VIEW` 打开你设置的 URL Scheme（默认 `likejz://ai-scan`）。
 
-## Why this project exists
+- 使用系统原生背部轻敲识别，不常驻传感器，不截图，不依赖 HTTP。
+- 除无障碍服务保活外不读取任何无障碍事件（`canRetrieveWindowContent=false`）。
+- 没有网络权限。
 
-Android does not expose a portable API for every vendor-specific back-tap gesture. On supported Xiaomi / HyperOS devices, the system can map the gesture to a mute action. BackTapHTTP observes that system event, restores the previous audio state, and sends the request configured by the user.
+## 功能
 
-This makes a device gesture useful for local automation without requiring a companion cloud service:
+- Miuix（HyperOS 风格）界面，自动适配深色模式。
+- 自定义跳转目标：任意 URL Scheme，支持保存、测试、恢复默认。
+- 轻敲监听开关（也可在通知栏暂停/恢复）。
+- 兼容模式：轻敲后铃声变成「振动」也算触发（默认开启，适配部分 HyperOS 机型）。
+- 后台保活：
+  - Root：`su` 启动独立守护脚本 `/data/local/tmp/hy_custom_jump_guard.sh`，每 10 秒检查一次
+    `enabled_accessibility_services` 与 `accessibility_enabled`，被系统清掉后自动写回。
+  - Shizuku：以 shell（uid 2000）身份执行同一脚本 / 一次性修复，不需要 App 常驻。
+  - 支持开机自动拉起守护（需自启动权限）。
+- 一键修复无障碍、诊断日志（落盘保留 7 天，可复制）。
+- 误触抑制：音量键 / 系统界面窗口出现时判定为手动静音，不触发跳转（默认开启）。
+- 触发方式可在应用内切换：
+  - 「静音触发」：无障碍监听铃声广播，点桌面图标进入设置页；
+  - 「打开应用跳转」：系统背部轻敲设为「打开应用 → 快捷手势+」，桌面图标 / 轻敲 / 外部启动均静默执行跳转，
+    不显示界面；设置从通知栏或长按图标「打开设置」进入。
+- 其他应用调用：`hycustomjump://jump` 静默跳转，`hycustomjump://open` 打开设置。
+- 多任务界面隐藏：最近任务列表不显示本应用（「更多」页可开关）。
+- 界面分为「概览 / 保活 / 更多」三个标签页；使用说明内置于「更多」页。
 
-- trigger a self-hosted webhook;
-- control a smart-home endpoint;
-- call a personal server action;
-- send a JSON, form, or empty request to an API you control.
+## 使用
 
-## Features
+1. 设置 → 更多设置 → 快捷手势 → 背部轻敲 → 轻敲两下 → 选择「静音」。
+2. 安装并打开「hy自定义跳转」：
+   - 开启无障碍服务（Android 13+ 若开关灰色，先到 应用信息 → 右上角 ⋮ → 允许受限设置）。
+   - 授予「勿扰」权限（`setRingerMode` 还原铃声需要）。
+   - 应用信息 → 权限管理 → 允许「后台弹出界面」，并打开自启动、省电设为无限制。
+3. 在「跳转目标」中填写 URL Scheme 并保存、测试。
+4. 如无障碍仍被系统回收：在「后台保活」里授权 Shizuku 或授予 Root，打开「后台守护」。
 
-- Back-tap trigger through the system mute action.
-- `GET`, `POST`, `PUT`, `DELETE`, and `PATCH` requests.
-- Custom request headers.
-- JSON, form, or empty request bodies.
-- Manual request testing from the app.
-- Persistent local request logs with bounded retention.
-- Foreground-service mode to reduce background process reclaim.
-- In-app links for common MIUI / HyperOS battery and autostart settings.
-- A local status view for service state and recent request results.
+## 构建
 
-## How it works
-
-1. Map the device's back-tap gesture to **Mute** in system settings.
-2. Enable the BackTapHTTP accessibility service.
-3. Configure a URL, method, headers, and optional body in the app.
-4. When the system reports the mute action, the service restores the audio state and sends the configured request.
-
-The exact behavior depends on the device model and MIUI / HyperOS release. The app cannot make an unsupported device expose back-tap events.
-
-## Requirements
-
-- Android Studio (a current stable version is recommended).
-- Android SDK with `compileSdk 34`.
-- Android 8.0 (API 26) or newer.
-- A Xiaomi / HyperOS device that supports back tap and allows the gesture to be mapped to mute.
-
-## Device compatibility
-
-Compatibility is capability-based rather than guaranteed by a single Android version. The trigger path requires all of the following:
-
-| Environment | Support status | Notes |
-| --- | --- | --- |
-| Android 8.0+ | Build/runtime target | The app declares `minSdk 26`; vendor background policies still apply. |
-| Xiaomi device with a back-tap setting | Required | The device must expose back tap and allow it to be mapped to **Mute**. |
-| MIUI / HyperOS with the accessibility service enabled | Required | The service must be allowed to run and control the mute state. |
-| Autostart and battery restrictions | Device-dependent | Enable the vendor's autostart and unrestricted-battery options for more reliable delivery. |
-| Other Android vendors or devices without the mute mapping | Not supported by default | Android has no portable API for this vendor-specific gesture bridge. |
-
-The repository does not claim universal support for a particular Xiaomi model or HyperOS release. When reporting compatibility, include the exact device model, Android version, MIUI / HyperOS version, whether back tap can be mapped to mute, and whether the service remains active in the background.
-
-## Build from source
+- JDK 17、Gradle 8.5、Android SDK Platform 34、Build-Tools 34.0.0
+- Kotlin 2.0.21（Compose Compiler Plugin 同版本）、AGP 8.2.2
+- 依赖：Miuix `top.yukonga.miuix.kmp:miuix-android:0.2.9`、Shizuku API/Provider 13.1.5
 
 ```bash
-git clone https://github.com/JiXiangKing80/XiaoMiBackTapHTTP.git
-cd XiaoMiBackTapHTTP
-./gradlew assembleDebug
+echo "sdk.dir=/path/to/Android/sdk" > local.properties
+gradle assembleDebug
 ```
 
-On Windows:
+## 说明
 
-```powershell
-.\gradlew.bat assembleDebug
-```
+- 包名保持 `com.backtap.httpfire`，可覆盖安装旧版。
+- 手机本来处于静音时，轻敲会切回响铃而不触发；手动在控制中心点静音或用音量键切到振动
+  会被当成一次触发，这是铃声广播方案无法区分来源的固有限制。
+- 守护脚本位于 `/data/local/tmp/hy_custom_jump_guard.sh`，停止守护时会被结束并清理。
 
-The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+## 构建与签名
 
-GitHub Actions runs the same `assembleDebug` task with Gradle 8.5 on every push and pull request targeting `main`. The workflow artifact is available from the completed Actions run.
-
-## Setup
-
-1. Install the APK and open BackTapHTTP.
-2. In system settings, set the back-tap gesture to **Mute**. The exact path varies by device; it is usually under gesture or shortcut settings.
-3. Enable the app's accessibility service when prompted.
-4. Configure the target URL, method, headers, body type, and body.
-5. Use **Test request** before enabling the gesture workflow.
-6. For reliable background operation, allow autostart, disable battery optimization, and lock the app in recent tasks when those options are available.
-
-Some devices may also accept the following ADB setting, but this is vendor- and version-dependent:
+- 配置：Gradle 8.5 + JDK 17 + compileSdk 34。
+- Release 构建使用仓库内的 `quickgesture.jks`（storePassword / keyPassword: `android`，alias: `androiddebugkey`），
+  与早期 debug 包同一把密钥，可直接覆盖安装。
+- Release 包需再做一次 16 KB 页对齐并重签（AGP 8.2 不会自动做）：
 
 ```bash
-adb shell settings put system back_double_tap "mute"
+gradle assembleRelease
+zipalign -f -P 16 4 app/build/outputs/apk/release/app-release.apk aligned.apk
+apksigner sign --ks quickgesture.jks --ks-pass pass:android --key-pass pass:android \
+  --ks-key-alias androiddebugkey --out QuickGesturePlus-release.apk aligned.apk
 ```
 
-## Permissions and privacy
-
-The app uses these Android capabilities for the stated purposes:
-
-- `BIND_ACCESSIBILITY_SERVICE`: observe the system event used as the gesture bridge.
-- `MODIFY_AUDIO_SETTINGS` and `ACCESS_NOTIFICATION_POLICY`: restore and control the mute state when permitted by Android.
-- `FOREGROUND_SERVICE`: keep the trigger service more reliable in the background.
-- `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`: open the system setting that can reduce background restrictions.
-- `INTERNET`: send the request configured by the user.
-
-BackTapHTTP has no project-owned cloud service, analytics backend, or account system. Configuration and request logs are stored locally by the app. The destination URL, headers, and body are user-controlled; use HTTPS and do not put secrets into screenshots, issue reports, or shared configuration. Only configure endpoints that you own or are authorized to call.
-
-The accessibility service is used for this gesture bridge. Android displays the system's accessibility-service disclosure and permission controls; users should review those controls before enabling it.
-
-## Known limitations
-
-- Back-tap support is vendor- and version-dependent.
-- System battery and background restrictions can prevent reliable delivery.
-- A device may not expose the mute event in the same way across MIUI / HyperOS releases.
-- Network failures, timeouts, authentication errors, and server responses are recorded as request results; the app cannot guarantee that a remote service accepted a request.
-
-## Contributing
-
-Bug reports and pull requests are welcome. Please include the device model, Android / HyperOS version, reproduction steps, expected behavior, and relevant logs with credentials removed.
-
-When proposing a change, keep the app local-first, avoid adding telemetry without an explicit opt-in, and document any new permission or data flow.
-
-## Roadmap
-
-- Add focused tests for request configuration, log retention, and retry/error handling.
-- Publish versioned release APKs with checksums and change notes.
-- Expand the compatibility matrix with community-verified device reports.
-
-## License
-
-BackTapHTTP is released under the [MIT License](LICENSE).
-
----
-
-## 中文说明
-
-BackTapHTTP 是一个开源 Android 工具：在支持的小米 / 澎湃 OS 设备上，将背部轻敲动作转换为用户配置的 HTTP 请求，可用于智能家居、Webhook、个人服务器和自托管服务。
-
-项目不提供云端后台，也不要求账号。应用通过系统“静音”动作作为手势桥接，监听事件后恢复音量状态，并向用户配置的地址发送请求。具体行为取决于机型和 MIUI / 澎湃 OS 版本。
-
-支持 `GET`、`POST`、`PUT`、`DELETE`、`PATCH`，自定义 Header，以及 JSON、表单或空 Body。配置和请求日志保存在本地。请使用 HTTPS，只配置你拥有或获授权访问的接口，不要在截图或 Issue 中暴露密钥。
-
-构建环境：Android Studio、`compileSdk 34`、最低 Android 8.0（API 26）。
-
-项目目前处于早期阶段，欢迎提交带有机型、系统版本、复现步骤和脱敏日志的 Issue 或 Pull Request。详见上面的英文文档和 [MIT License](LICENSE)。
+- 日志保留 7 天；目标 scheme 等在 `AppPrefs`；事件日志在 `EventLog`。

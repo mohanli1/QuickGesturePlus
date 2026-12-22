@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="open_settings"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_settings"
+        android:shortcutShortLabel="@string/shortcut_open_settings_short"
+        android:shortcutLongLabel="@string/shortcut_open_settings_long">
+        <intent
+            android:action="com.backtap.httpfire.action.OPEN_UI"
+            android:targetPackage="com.backtap.httpfire"
+            android:targetClass="com.backtap.httpfire.MainActivity" />
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="jump_now"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_jump"
+        android:shortcutShortLabel="@string/shortcut_jump_short"
+        android:shortcutLongLabel="@string/shortcut_jump_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="hycustomjump://jump"
+            android:targetPackage="com.backtap.httpfire"
+            android:targetClass="com.backtap.httpfire.MainActivity" />
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+</shortcuts>

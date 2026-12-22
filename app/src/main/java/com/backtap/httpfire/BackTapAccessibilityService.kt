@@ -9,10 +9,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
-import android.media.AudioManager
-import android.os.Build
 import android.content.pm.ServiceInfo
+import android.media.AudioManager
+import android.net.Uri
+import android.os.Build
 import android.util.Log
+import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -20,14 +22,9 @@ import androidx.core.app.ServiceCompat
 /**
  * 核心无障碍服务
  *
- * 工作原理：
- * 1. 背部轻敲 → MIUI 系统切换静音模式 → 触发 RINGER_MODE_CHANGED 广播
- * 2. 本服务收到广播后：
- *    a) 立即反转静音状态（用户无感知）
- *    b) 发送用户配置的 HTTP 请求
- * 3. 通过 SharedPreferences 的 "monitoring" 开关控制是否拦截
- *    - App 内的 Switch 和通知栏按钮都可控制
- *    - 关闭后静音操作恢复正常，不会触发 HTTP
+ * 原理：背部轻敲 → 系统执行「静音」（部分机型是变成振动）→ 收到
+ * RINGER_MODE_CHANGED_ACTION 广播 → 还原原铃声 → 用 ACTION_VIEW
+ * 打开用户自定义的 URL Scheme（默认 likejz://ai-scan）。
  */
 class BackTapAccessibilityService : AccessibilityService() {
 
@@ -37,16 +34,23 @@ class BackTapAccessibilityService : AccessibilityService() {
         // 冷却时间（毫秒），防止短时间内重复触发
         private const val COOLDOWN_MS = 3000L
 
+        // 误触抑制时间窗：铃声变化前后这段时间内出现音量键 / 系统界面操作，就认为不是背部轻敲
+        private const val MANUAL_KEY_WINDOW_MS = 1200L
+        private const val MANUAL_UI_WINDOW_MS = 800L
+
+        // 这些包名出现窗口变化，说明用户在系统界面里操作（音量条、控制中心、电源菜单、锁屏）
+        private val SYSTEM_UI_PACKAGES = setOf(
+            "com.android.systemui",
+            "com.miui.securitycenter",
+            "com.miui.powerkeeper"
+        )
+
         // 通知相关常量
         private const val CHANNEL_ID = "backtap_status"
         private const val NOTIFICATION_ID = 1
 
         // 通知栏切换按钮的广播 Action
         const val ACTION_TOGGLE = "com.backtap.httpfire.ACTION_TOGGLE"
-
-        // SharedPreferences 中存储监听开关的 Key
-        private const val PREFS_NAME = "backtap_config"
-        private const val KEY_MONITORING = "monitoring"
 
         /** 服务实例是否存活（内存中） */
         var isRunning = false
@@ -62,10 +66,8 @@ class BackTapAccessibilityService : AccessibilityService() {
          * 再用 isRunning 内存标记作为兜底
          */
         fun isServiceEnabled(context: Context): Boolean {
-            // 方式1：内存标记（同进程内最准确）
             if (isRunning) return true
 
-            // 方式2：通过 AccessibilityManager 查询已启用的服务列表
             try {
                 val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE)
                         as android.view.accessibility.AccessibilityManager
@@ -74,12 +76,12 @@ class BackTapAccessibilityService : AccessibilityService() {
                 )
                 val found = enabledServices.any {
                     it.resolveInfo.serviceInfo.packageName == context.packageName &&
-                    it.resolveInfo.serviceInfo.name == BackTapAccessibilityService::class.java.name
+                            it.resolveInfo.serviceInfo.name == BackTapAccessibilityService::class.java.name
                 }
                 if (found) return true
-            } catch (_: Exception) { }
+            } catch (_: Exception) {
+            }
 
-            // 方式3：兜底读 Settings.Secure（部分系统 API 可能受限）
             try {
                 val raw = android.provider.Settings.Secure.getString(
                     context.contentResolver,
@@ -87,29 +89,47 @@ class BackTapAccessibilityService : AccessibilityService() {
                 ) ?: return false
                 val myComponent = "${context.packageName}/${BackTapAccessibilityService::class.java.name}"
                 return raw.contains(myComponent)
-            } catch (_: Exception) { }
+            } catch (_: Exception) {
+            }
 
             return false
         }
 
-        /** 从 SharedPreferences 读取监听开关状态 */
-        fun isMonitoring(context: Context): Boolean {
-            return context.getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-                .getBoolean(KEY_MONITORING, true)
+        // ── 配置读写（委托给 AppPrefs，保持旧键值兼容） ──
+        fun isMonitoring(context: Context): Boolean = AppPrefs.isMonitoring(context)
+
+        fun setMonitoring(context: Context, enabled: Boolean) {
+            AppPrefs.setMonitoring(context, enabled)
         }
 
-        /** 写入监听开关状态到 SharedPreferences */
-        fun setMonitoring(context: Context, enabled: Boolean) {
-            context.getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-                .edit().putBoolean(KEY_MONITORING, enabled).apply()
+        fun isVibrateTriggerEnabled(context: Context): Boolean =
+            AppPrefs.isVibrateTriggerEnabled(context)
+
+        fun setVibrateTriggerEnabled(context: Context, enabled: Boolean) {
+            AppPrefs.setVibrateTriggerEnabled(context, enabled)
         }
+
+        // ── 诊断事件（落盘保留 7 天，主界面可查看） ──
+        fun addEvent(msg: String) {
+            EventLog.add(msg)
+        }
+
+        fun getEvents(): List<String> = EventLog.recent()
     }
 
     // 上次触发时间戳，用于冷却判断
     private var lastTriggerTime = 0L
 
-    // 标记：当前的静音变化是否由本服务反转操作引起（避免死循环）
+    // 标记：当前的铃声变化是否由本服务还原操作引起（避免死循环）
     private var isSelfReverting = false
+
+    // 记录最近一次稳定状态下的铃声模式，用于触发后还原
+    private var lastRingerMode = AudioManager.RINGER_MODE_NORMAL
+
+    // 误触抑制：最近一次音量键按下、最近一次系统界面窗口变化的时间与包名
+    @Volatile private var lastVolumeKeyTime = 0L
+    @Volatile private var lastSystemUiWindowTime = 0L
+    @Volatile private var lastSystemUiPkg = ""
 
     private lateinit var audioManager: AudioManager
     private lateinit var notificationManager: NotificationManager
@@ -117,6 +137,7 @@ class BackTapAccessibilityService : AccessibilityService() {
     // 动态注册的广播接收器
     private var ringerReceiver: BroadcastReceiver? = null
     private var toggleReceiver: BroadcastReceiver? = null
+    private var zenReceiver: BroadcastReceiver? = null
 
     // 监听 SharedPreferences 变化，及时更新通知
     private var prefsListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
@@ -128,26 +149,56 @@ class BackTapAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         isRunning = true
+        EventLog.init(applicationContext)
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        lastRingerMode = audioManager.ringerMode
 
         createNotificationChannel()
-        registerRingerModeReceiver()   // 监听静音变化
+        registerRingerModeReceiver()   // 监听静音/振动变化
         registerToggleReceiver()       // 监听通知栏切换按钮
         registerPrefsListener()        // 监听 SharedPreferences 变化
+        registerZenReceiver()          // 诊断：观察勿扰状态
 
-        // ★ 关键：以前台服务模式运行，防止 MIUI/HyperOS 杀后台
-        goForeground()
+        try {
+            goForeground()
+        } catch (e: Exception) {
+            Log.e(TAG, "转前台失败: ${e.message}")
+        }
 
-        Log.i(TAG, "服务已启动（前台模式），开始监听静音模式变化")
+        addEvent("服务已连接，当前铃声模式=${modeName(audioManager.ringerMode)}")
     }
 
+    /**
+     * 只做一件事：记录系统界面（音量条 / 控制中心 / 电源菜单）刚出现过，
+     * 用于区分「手动静音」与「背部轻敲」。不读取任何窗口内容。
+     */
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // 本服务仅使用静音模式广播作为触发机制，不处理无障碍事件
+        if (event == null) return
+        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            event.eventType != AccessibilityEvent.TYPE_WINDOWS_CHANGED
+        ) return
+        val pkg = event.packageName?.toString() ?: return
+        if (pkg in SYSTEM_UI_PACKAGES) {
+            lastSystemUiWindowTime = System.currentTimeMillis()
+            lastSystemUiPkg = pkg
+        }
+    }
+
+    /** 记录音量键按下（需在配置里声明 flagRequestFilterKeyEvents）；只观察，不拦截按键 */
+    override fun onKeyEvent(event: KeyEvent?): Boolean {
+        if (event != null && event.action == KeyEvent.ACTION_DOWN) {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_VOLUME_UP,
+                KeyEvent.KEYCODE_VOLUME_DOWN,
+                KeyEvent.KEYCODE_VOLUME_MUTE -> lastVolumeKeyTime = System.currentTimeMillis()
+            }
+        }
+        return false
     }
 
     override fun onInterrupt() {
-        Log.w(TAG, "服务被中断")
+        addEvent("服务被中断")
     }
 
     override fun onDestroy() {
@@ -156,8 +207,17 @@ class BackTapAccessibilityService : AccessibilityService() {
         unregisterRingerReceiver()
         unregisterToggleReceiver()
         unregisterPrefsListener()
+        unregisterZenReceiver()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-        Log.i(TAG, "服务已销毁")
+        addEvent("服务已销毁")
+
+        // 开启了后台守护时，服务被系统回收的瞬间再尝试修复一次
+        if (AppPrefs.isGuardEnabled(this) && AppPrefs.isMonitoring(this)) {
+            Thread {
+                val r = KeepAlive.repair()
+                Log.i(TAG, "onDestroy 尝试修复无障碍: code=${r.code} out=${r.out}")
+            }.start()
+        }
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -166,7 +226,7 @@ class BackTapAccessibilityService : AccessibilityService() {
 
     private fun createNotificationChannel() {
         val channel = NotificationChannel(
-            CHANNEL_ID, "BackTap 状态", NotificationManager.IMPORTANCE_LOW
+            CHANNEL_ID, "快捷手势+", NotificationManager.IMPORTANCE_LOW
         ).apply {
             description = "显示监听状态和快捷开关"
             setShowBadge(false)
@@ -176,7 +236,8 @@ class BackTapAccessibilityService : AccessibilityService() {
 
     /** 构建状态通知 */
     private fun buildNotification(): android.app.Notification {
-        val monitoring = isMonitoring(this)
+        val monitoring = AppPrefs.isMonitoring(this)
+        val target = AppPrefs.getTargetUri(this)
 
         val toggleIntent = Intent(ACTION_TOGGLE).setPackage(packageName)
         val togglePending = PendingIntent.getBroadcast(
@@ -184,18 +245,26 @@ class BackTapAccessibilityService : AccessibilityService() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val openIntent = Intent(this, MainActivity::class.java)
+        // 点通知进入设置界面：必须带 OPEN_UI 标记，否则会被当作一次静默跳转
+        val openIntent = Intent(this, MainActivity::class.java).apply {
+            action = MainActivity.ACTION_OPEN_UI
+        }
         val openPending = PendingIntent.getActivity(
             this, 1, openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val statusText = if (monitoring) "监听中 — 轻敲将发送请求" else "已暂停 — 静音不被拦截"
+        val launcherMode = AppPrefs.getTriggerMode(this) == AppPrefs.MODE_LAUNCHER
+        val statusText = when {
+            launcherMode -> "打开应用跳转 · 静默执行 $target"
+            monitoring -> "监听中 · 轻敲打开 $target"
+            else -> "已暂停 · 静音不被拦截"
+        }
         val toggleText = if (monitoring) "暂停" else "恢复"
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("BackTapHTTP")
+            .setSmallIcon(R.drawable.ic_stat_gesture)
+            .setContentTitle("快捷手势+")
             .setContentText(statusText)
             .setOngoing(true)
             .setContentIntent(openPending)
@@ -207,7 +276,6 @@ class BackTapAccessibilityService : AccessibilityService() {
     private fun goForeground() {
         val notification = buildNotification()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            // Android 14+ 需要指定 foregroundServiceType
             ServiceCompat.startForeground(
                 this, NOTIFICATION_ID, notification,
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
@@ -217,7 +285,7 @@ class BackTapAccessibilityService : AccessibilityService() {
         }
     }
 
-    /** 更新通知内容（开关状态变化时调用） */
+    /** 更新通知内容（开关 / 目标变化时调用） */
     fun updateNotification() {
         notificationManager.notify(NOTIFICATION_ID, buildNotification())
     }
@@ -230,11 +298,9 @@ class BackTapAccessibilityService : AccessibilityService() {
         toggleReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 if (intent.action != ACTION_TOGGLE) return
-                // 取反当前状态并写入 SharedPreferences
-                val current = isMonitoring(context)
-                setMonitoring(context, !current)
-                Log.i(TAG, "通知栏切换监听: ${!current}")
-                // 通知会由 prefsListener 自动更新
+                val current = AppPrefs.isMonitoring(context)
+                AppPrefs.setMonitoring(context, !current)
+                addEvent("通知栏切换监听: ${!current}")
             }
         }
         val filter = IntentFilter(ACTION_TOGGLE)
@@ -253,13 +319,13 @@ class BackTapAccessibilityService : AccessibilityService() {
     }
 
     // ═══════════════════════════════════════════════════════════
-    // SharedPreferences 变化监听（App 内切换开关时同步通知栏）
+    // SharedPreferences 变化监听（同步通知栏）
     // ═══════════════════════════════════════════════════════════
 
     private fun registerPrefsListener() {
-        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        val prefs = getSharedPreferences("backtap_config", MODE_PRIVATE)
         prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == KEY_MONITORING) {
+            if (key == AppPrefs.KEY_MONITORING || key == AppPrefs.KEY_TARGET_URI) {
                 updateNotification()
             }
         }
@@ -268,86 +334,167 @@ class BackTapAccessibilityService : AccessibilityService() {
 
     private fun unregisterPrefsListener() {
         prefsListener?.let {
-            getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+            getSharedPreferences("backtap_config", MODE_PRIVATE)
                 .unregisterOnSharedPreferenceChangeListener(it)
         }
         prefsListener = null
     }
 
     // ═══════════════════════════════════════════════════════════
-    // 核心：静音模式变化监听
+    // 核心：铃声模式变化监听
     // ═══════════════════════════════════════════════════════════
+
+    private fun modeName(mode: Int): String = when (mode) {
+        AudioManager.RINGER_MODE_SILENT -> "静音"
+        AudioManager.RINGER_MODE_VIBRATE -> "振动"
+        AudioManager.RINGER_MODE_NORMAL -> "响铃"
+        else -> "未知($mode)"
+    }
 
     private fun registerRingerModeReceiver() {
         ringerReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 if (intent.action != AudioManager.RINGER_MODE_CHANGED_ACTION) return
 
-                // ① 监听已暂停 → 不拦截，让静音正常生效
-                if (!isMonitoring(context)) {
-                    Log.d(TAG, "监听已暂停，忽略静音变化")
+                val extra = intent.getIntExtra(AudioManager.EXTRA_RINGER_MODE, -1)
+                val newMode = if (extra >= 0) extra else audioManager.ringerMode
+                addEvent("铃声广播: ${modeName(lastRingerMode)} → ${modeName(newMode)} (extra=$extra)")
+
+                // ① 监听已暂停 → 只记录状态，不触发
+                if (!AppPrefs.isMonitoring(context)) {
+                    addEvent("监听已暂停，忽略")
+                    lastRingerMode = newMode
                     return
                 }
 
-                // ② 是本服务自己反转引起的 → 忽略，避免死循环
+                // ② 是本服务自己还原引起的 → 只记录状态，避免死循环
                 if (isSelfReverting) {
                     isSelfReverting = false
-                    Log.d(TAG, "忽略自身反转触发的静音变化")
+                    lastRingerMode = newMode
                     return
                 }
 
-                // ②b App 内手动切换静音 → 跳过，不触发 HTTP
+                // ③ App 内手动切换静音 → 只记录状态，不触发
                 if (skipNextRingerChange) {
                     skipNextRingerChange = false
-                    Log.d(TAG, "App 内手动切换静音，跳过拦截")
+                    lastRingerMode = newMode
+                    addEvent("App 内手动切换，忽略")
                     return
                 }
 
-                // ③ 冷却期内 → 忽略，防止短时间重复触发
+                // ④ 只认「变成静音」（或兼容模式下变成振动）
+                val isSilent = newMode == AudioManager.RINGER_MODE_SILENT
+                val isVibrate = newMode == AudioManager.RINGER_MODE_VIBRATE &&
+                        AppPrefs.isVibrateTriggerEnabled(context)
+                if (!isSilent && !isVibrate) {
+                    lastRingerMode = newMode
+                    return
+                }
+
                 val now = System.currentTimeMillis()
-                if (now - lastTriggerTime < COOLDOWN_MS) {
-                    Log.d(TAG, "冷却期内，忽略")
+
+                // ④.5 触发方式为「打开应用跳转」时，静音/振动不再触发
+                if (AppPrefs.getTriggerMode(context) != AppPrefs.MODE_RINGER) {
+                    lastRingerMode = newMode
+                    addEvent("当前为「打开应用跳转」模式，静音不触发")
                     return
                 }
 
-                // ④ 确认是背部轻敲触发 → 反转静音 + 发送 HTTP
-                lastTriggerTime = now
-                Log.i(TAG, "检测到静音切换（背部轻敲），反转并发送 HTTP 请求")
+                // ⑤ 手动静音抑制：刚刚按过音量键，或系统界面（音量条/控制中心/电源菜单）刚出现
+                if (AppPrefs.isManualGuardEnabled(context)) {
+                    if (now - lastVolumeKeyTime < MANUAL_KEY_WINDOW_MS) {
+                        lastRingerMode = newMode
+                        addEvent("检测到音量键操作，判定为手动，忽略")
+                        return
+                    }
+                    if (now - lastSystemUiWindowTime < MANUAL_UI_WINDOW_MS) {
+                        lastRingerMode = newMode
+                        addEvent("检测到系统界面(${lastSystemUiPkg})，判定为手动，忽略")
+                        return
+                    }
+                }
 
-                reverseRingerMode()
-                HttpSender.sendRequest(context)
+                // ⑥ 冷却期内 → 忽略，防止短时间重复触发
+                if (now - lastTriggerTime < COOLDOWN_MS) {
+                    lastRingerMode = newMode
+                    addEvent("冷却期内，忽略")
+                    return
+                }
+
+                // ⑦ 确认触发 → 还原到触发前的铃声模式 + 启动目标
+                lastTriggerTime = now
+                val restoreTo = if (lastRingerMode == AudioManager.RINGER_MODE_SILENT) {
+                    AudioManager.RINGER_MODE_NORMAL
+                } else {
+                    lastRingerMode
+                }
+                addEvent("触发！还原为 ${modeName(restoreTo)}")
+
+                restoreRingerMode(restoreTo)
+                lastRingerMode = audioManager.ringerMode
+                launchTarget()
             }
         }
 
         val filter = IntentFilter(AudioManager.RINGER_MODE_CHANGED_ACTION)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            // 必须用 RECEIVER_EXPORTED 才能接收系统广播（MIUI/HyperOS 兼容）
             registerReceiver(ringerReceiver, filter, RECEIVER_EXPORTED)
         } else {
             registerReceiver(ringerReceiver, filter)
         }
     }
 
+    /** 诊断用：观察免打扰/静音模式是否被系统改动（只记录，不参与触发） */
+    private fun registerZenReceiver() {
+        zenReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                addEvent("勿扰状态变化: filter=${nm.currentInterruptionFilter}")
+            }
+        }
+        val filter = IntentFilter("android.app.action.INTERRUPTION_FILTER_CHANGED")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(zenReceiver, filter, RECEIVER_EXPORTED)
+        } else {
+            registerReceiver(zenReceiver, filter)
+        }
+    }
+
+    private fun unregisterZenReceiver() {
+        zenReceiver?.let {
+            try { unregisterReceiver(it) } catch (_: Exception) {}
+        }
+        zenReceiver = null
+    }
+
     /**
-     * 反转静音模式
-     * 系统刚切成静音 → 我们切回正常；系统刚切回正常 → 我们切回静音
-     * 这样用户感知不到任何音量变化
+     * 把铃声模式还原为触发前的状态
      */
-    private fun reverseRingerMode() {
-        isSelfReverting = true  // 标记下一次变化是自己触发的
-        val currentMode = audioManager.ringerMode
-        val targetMode = when (currentMode) {
-            AudioManager.RINGER_MODE_SILENT -> AudioManager.RINGER_MODE_NORMAL
-            AudioManager.RINGER_MODE_VIBRATE -> AudioManager.RINGER_MODE_NORMAL
-            AudioManager.RINGER_MODE_NORMAL -> AudioManager.RINGER_MODE_SILENT
-            else -> AudioManager.RINGER_MODE_NORMAL
+    private fun restoreRingerMode(mode: Int) {
+        isSelfReverting = true
+        try {
+            audioManager.ringerMode = mode
+            addEvent("铃声已还原为 ${modeName(mode)}")
+        } catch (e: Exception) {
+            isSelfReverting = false
+            addEvent("还原铃声失败: ${e.javaClass.simpleName} ${e.message}")
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // 启动目标：读取用户自定义的 URL Scheme
+    // ═══════════════════════════════════════════════════════════
+
+    private fun launchTarget() {
+        val target = AppPrefs.getTargetUri(this)
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(target)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         try {
-            audioManager.ringerMode = targetMode
-            Log.i(TAG, "静音模式已反转: $currentMode → $targetMode")
+            startActivity(intent)
+            addEvent("已发出启动请求: $target")
         } catch (e: Exception) {
-            Log.e(TAG, "反转静音失败: ${e.message}")
-            isSelfReverting = false
+            addEvent("启动失败: ${e.javaClass.simpleName} ${e.message}")
         }
     }
 

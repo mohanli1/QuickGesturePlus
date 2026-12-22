@@ -1,18 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">BackTapHTTP</string>
-    <string name="accessibility_service_description">监听背部轻敲触发的静音切换事件，自动反转静音并发送自定义 HTTP 请求。</string>
-    <string name="title_url">请求 URL</string>
-    <string name="title_method">请求方法</string>
-    <string name="title_headers">请求头 (每行一个 Key: Value)</string>
-    <string name="title_body">请求体 (POST/PUT)</string>
-    <string name="hint_url">https://example.com/api/trigger</string>
-    <string name="hint_headers">Content-Type: application/json\nAuthorization: Bearer xxx</string>
-    <string name="hint_body">{\"action\": \"back_tap\"}</string>
-    <string name="btn_save">保存配置</string>
-    <string name="btn_enable_service">开启无障碍服务</string>
-    <string name="status_service_on">✅ 服务运行中</string>
-    <string name="status_service_off">❌ 服务未开启</string>
-    <string name="toast_saved">配置已保存</string>
-    <string name="toast_url_empty">请输入 URL</string>
+    <string name="app_name">快捷手势+</string>
+    <string name="accessibility_service_description">监听背部轻敲触发的铃声切换事件并打开自定义跳转目标；同时记录音量键与系统界面窗口的出现时间，用于区分手动静音。不读取屏幕内容。</string>
+    <string name="shortcut_open_settings_short">打开设置</string>
+    <string name="shortcut_open_settings_long">打开设置与使用说明</string>
+    <string name="shortcut_jump_short">立即跳转</string>
+    <string name="shortcut_jump_long">立即执行跳转目标</string>
 </resources>

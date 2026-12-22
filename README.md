@@ -11,7 +11,7 @@
 
 ## 下载安装
 
-- 安装包见 [Releases](https://github.com/mohanli1/QuickGesturePlus/releases)，下载 `QuickGesturePlus-v3.3-release.apk`。
+- 安装包见 [Releases](https://github.com/mohanli1/QuickGesturePlus/releases)，下载 `QuickGesturePlus-v3.4-release.apk`。
 - **签名说明**：v3.3 起使用作者自有签名（不再使用公开测试密钥）。v3.2 及更早版本无法直接覆盖，需先卸载旧版再安装，旧版设置与日志会被清空。
 
 ### 校验签名
@@ -19,7 +19,7 @@
 仓库根目录附有公钥证书 [`quickgesture-cert.pem`](quickgesture-cert.pem)（**不含私钥**）。下载 APK 后可核对签发证书：
 
 ```bash
-apksigner verify --print-certs QuickGesturePlus-v3.3-release.apk
+apksigner verify --print-certs QuickGesturePlus-v3.4-release.apk
 # 期望的证书 SHA-256（v3.3 起）：
 # a511d458487825b9daa9185720ce8a9478fb2ec6dace61519e0f0aeb6ce2b23d
 ```
@@ -75,6 +75,7 @@ apksigner verify --print-certs QuickGesturePlus-v3.3-release.apk
 - 误触抑制（仅方式 B）：音量键 / 系统界面窗口出现时判定为手动静音，不触发跳转（默认开启）。
 - 外部调用：`hycustomjump://jump` 静默跳转，`hycustomjump://open` 打开设置。
 - 多任务界面隐藏：最近任务列表不显示本应用（「更多」页可开关）。
+- 「更多 → 关于与开源」：显示版本号、项目仓库地址、MIT 协议全文与原作者致谢。
 
 ## 使用
 
@@ -167,7 +168,7 @@ apksigner sign --ks quickgesture.jks --ks-key-alias quickgesture \
 | `SIGNING_KEY_PASSWORD` | key 密码 |
 
 ```bash
-git tag v3.4 && git push origin v3.4
+git tag v3.5 && git push origin v3.5
 ```
 
 - 普通 `main` / PR 由 `.github/workflows/build-apk.yml` 只构建 debug 包，不接触签名密钥。

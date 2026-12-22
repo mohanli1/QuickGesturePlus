@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -48,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -95,6 +97,7 @@ fun HomeScreen() {
     var shizukuGranted by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf("") }
     var shizukuTick by remember { mutableStateOf(0) }
+    var showLicense by remember { mutableStateOf(false) }
 
     val summaryColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
     val primary = MiuixTheme.colorScheme.primary
@@ -764,7 +767,69 @@ fun HomeScreen() {
                     }
                 }
             }
+
+            // ⑦ 关于与开源
+            Card {
+                Column(Modifier.padding(16.dp)) {
+                    Text("关于与开源", fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.height(8.dp))
+                    val versionName = remember {
+                        try {
+                            ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "3.3"
+                        } catch (_: Exception) {
+                            "3.3"
+                        }
+                    }
+                    InfoRow(label = "版本", value = "v$versionName")
+                    InfoRow(
+                        label = "开源协议",
+                        value = "MIT License",
+                        onClick = { showLicense = true }
+                    )
+                    InfoRow(
+                        label = "项目仓库",
+                        value = "github.com/mohanli1/QuickGesturePlus",
+                        onClick = { openUrl(ctx, "https://github.com/mohanli1/QuickGesturePlus") }
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "基于 JiXiangKing80/XiaoMiBackTapHTTP 改造，沿用「背部轻敲绑定静音 → 无障碍监听铃声广播」的思路。" +
+                                "感谢原作者 JiXiangKing80，以及 Miuix、Shizuku 等开源项目。原项目的版权声明与 MIT 许可条款完整保留。",
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp,
+                        color = summaryColor
+                    )
                 }
+            }
+                }
+                }
+            }
+        }
+    }
+
+    if (showLicense) {
+        Dialog(onDismissRequest = { showLicense = false }) {
+            Card {
+                Column(Modifier.padding(16.dp)) {
+                    Text("MIT License", fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = MIT_LICENSE,
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp,
+                        fontFamily = FontFamily.Monospace,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 360.dp)
+                            .verticalScroll(rememberScrollState())
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Button(
+                        text = "关闭",
+                        onClick = { showLicense = false },
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
         }
@@ -806,6 +871,40 @@ private fun SegmentedTabs(
                     maxLines = 1
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun InfoRow(label: String, value: String, onClick: (() -> Unit)? = null) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            fontSize = 14.sp,
+            modifier = Modifier.width(76.dp)
+        )
+        Text(
+            text = value,
+            fontSize = 14.sp,
+            color = if (onClick != null) {
+                MiuixTheme.colorScheme.primary
+            } else {
+                MiuixTheme.colorScheme.onSurfaceVariantSummary
+            },
+            modifier = Modifier.weight(1f)
+        )
+        if (onClick != null) {
+            Text(
+                text = "›",
+                fontSize = 18.sp,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+            )
         }
     }
 }
@@ -855,6 +954,40 @@ private fun StatusLine(label: String, value: String, color: Color) {
         )
     }
 }
+
+private fun openUrl(ctx: Context, url: String) {
+    try {
+        ctx.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    } catch (_: Exception) {
+        Toast.makeText(ctx, "无法打开链接：$url", Toast.LENGTH_LONG).show()
+    }
+}
+
+private const val MIT_LICENSE = """MIT License
+
+Copyright (c) 2026 JiXiangKing80
+Copyright (c) 2026 mohanli1 (modifications for QuickGesturePlus / 快捷手势+)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE."""
 
 private fun openAppDetails(ctx: Context) {
     try {

@@ -2,9 +2,9 @@
 
 小米 / HyperOS 背部轻敲 → 自定义 URL Scheme 跳转工具（Miuix UI），纯本地、不联网。
 
-> **Fork 说明**：本项目改自 [JiXiangKing80/XiaoMiBackTapHTTP](https://github.com/JiXiangKing80/XiaoMiBackTapHTTP)。
-> 原项目验证了「背部轻敲绑定静音 → 无障碍服务接收铃声广播」这条链路，本项目沿用该思路，
-> 把触发后的动作从发送 HTTP 请求改为打开 URL Scheme。原项目与本项目均采用 MIT 许可证，
+> **来源与致谢**：本项目基于 [JiXiangKing80/XiaoMiBackTapHTTP](https://github.com/JiXiangKing80/XiaoMiBackTapHTTP)
+> （MIT License，Copyright (c) 2026 JiXiangKing80）改造，沿用其「背部轻敲绑定静音 → 无障碍服务接收铃声广播」
+> 的技术思路，将触发后的动作由发送 HTTP 请求改为打开 URL Scheme。原项目的版权声明与许可条款完整保留，
 > 感谢原作者 JiXiangKing80 的开源工作。
 
 ## 与原项目的区别

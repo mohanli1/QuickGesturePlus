@@ -164,4 +164,4 @@ git tag v3.4 && git push origin v3.4
 ## 致谢与许可证
 
 - 感谢 [Miuix](https://github.com/miuix-kotlin/miuix) 提供 HyperOS 风格 Compose UI 组件、[Shizuku](https://github.com/RikkaApps/Shizuku) 提供 shell 权限调用方案。
-- 本项目以 [MIT License](LICENSE) 发布，原项目 JiXiangKing80/XiaoMiBackTapHTTP 的版权声明与许可条款完整保留（详见 `LICENSE` 与开头「来源与致谢」）。
+- 本项目以 [MIT License](LICENSE) 发布，原项目 JiXiangKing80/XiaoMiBackTapHTTP 的版权声明与许可条款完整保留，详见 `LICENSE`。

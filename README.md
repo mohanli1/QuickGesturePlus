@@ -12,6 +12,19 @@
 - 安装包见 [Releases](https://github.com/mohanli1/QuickGesturePlus/releases)，下载 `QuickGesturePlus-v3.3-release.apk`。
 - **签名说明**：v3.3 起使用作者自有签名（不再使用公开测试密钥）。v3.2 及更早版本无法直接覆盖，需先卸载旧版再安装，旧版设置与日志会被清空。
 
+### 校验签名
+
+仓库根目录附有公钥证书 [`quickgesture-cert.pem`](quickgesture-cert.pem)（**不含私钥**）。下载 APK 后可核对签发证书：
+
+```bash
+apksigner verify --print-certs QuickGesturePlus-v3.3-release.apk
+# 期望的证书 SHA-256（v3.3 起）：
+# a511d458487825b9daa9185720ce8a9478fb2ec6dace61519e0f0aeb6ce2b23d
+```
+
+- 证书 DN：`CN=mohanli1, OU=QuickGesturePlus, O=mohanli1, L=Hangzhou, ST=Zhejiang, C=CN`
+- 每个 Release 同时附 `SHA256SUMS.txt`，用于校验 APK 文件完整性。
+
 ## 与原项目的区别
 
 | | XiaoMiBackTapHTTP（原项目） | 快捷手势+（本项目） |
@@ -129,7 +142,7 @@ gradle assembleDebug
 ## 构建与签名
 
 - 配置：Gradle 8.5 + JDK 17 + compileSdk 34。
-- Release 签名使用仓库根目录下的 `quickgesture.jks`，凭据从 `keystore.properties` 读取；两者均被 `.gitignore` 排除，不随仓库分发。
+- Release 签名使用仓库根目录下的 `quickgesture.jks`，凭据从 `keystore.properties` 读取；两者均被 `.gitignore` 排除，不随仓库分发。仓库提供 [`keystore.properties.example`](keystore.properties.example) 模板与公钥证书 [`quickgesture-cert.pem`](quickgesture-cert.pem) 供核验。
 - 自行构建前先生成密钥并写 `keystore.properties`：
 
 ```bash
@@ -154,5 +167,23 @@ zipalign -f -P 16 4 app/build/outputs/apk/release/app-release.apk aligned.apk
 apksigner sign --ks quickgesture.jks --ks-key-alias quickgesture \
   --ks-pass pass:你的密码 --key-pass pass:你的密码 --out QuickGesturePlus-release.apk aligned.apk
 ```
+
+### 自动发布（GitHub Actions）
+
+- 推送 `v*` tag，或手动运行 `Release APK` workflow（`.github/workflows/release.yml`）会自动构建、16 KB 对齐重签，并把 APK 与 `SHA256SUMS.txt` 上传到 GitHub Release。
+- 私钥不入库：先在仓库 **Settings → Secrets and variables → Actions** 配置以下 Secrets，然后打 tag 发布：
+
+| Secret | 内容 |
+|---|---|
+| `SIGNING_KEYSTORE_BASE64` | `base64 -w0 quickgesture.jks` 的输出 |
+| `SIGNING_STORE_PASSWORD` | keystore 密码 |
+| `SIGNING_KEY_ALIAS` | 密钥 alias（如 `quickgesture`） |
+| `SIGNING_KEY_PASSWORD` | key 密码 |
+
+```bash
+git tag v3.4 && git push origin v3.4
+```
+
+- 普通 `main` / PR 由 `.github/workflows/build-apk.yml` 只构建 debug 包，不接触签名密钥。
 
 - 日志保留 7 天；目标 scheme 等在 `AppPrefs`；事件日志在 `EventLog`。

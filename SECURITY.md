@@ -8,7 +8,7 @@ Security fixes are made against the latest `main` branch and the latest publishe
 
 Please do not open a public issue for a security vulnerability. Use GitHub's private security advisory form:
 
-<https://github.com/JiXiangKing80/XiaoMiBackTapHTTP/security/advisories/new>
+<https://github.com/mohanli1/QuickGesturePlus/security/advisories/new>
 
 If private advisories are not available for your account or repository view, contact the maintainer through the GitHub profile and ask for a private reporting channel. Do not include credentials, API tokens, private URLs, or personal data in a public issue.
 
@@ -24,9 +24,19 @@ Please include, when safe to share:
 
 Reports are especially useful for problems involving:
 
-- unintended disclosure or persistence of configured URLs, headers, request bodies, or logs;
-- unauthorized or unexpected network requests;
-- unsafe handling of accessibility-service or foreground-service permissions;
-- build or dependency vulnerabilities that affect distributed APKs.
+- unintended disclosure or persistence of configured URL schemes, jump targets, or the local diagnostic log;
+- unexpected external triggers through `hycustomjump://` or launcher shortcuts;
+- unsafe handling of accessibility-service, foreground-service, or Root / Shizuku keep-alive scripts;
+- build or dependency vulnerabilities that affect distributed APKs, including an unexpected signing certificate.
 
-BackTapHTTP sends requests only to destinations configured by the user. Users should use HTTPS and only configure endpoints they own or are authorized to call. This project does not operate a cloud service or a bug-bounty program.
+## Verifying releases
+
+Release APKs are signed with the maintainer's own key. The public certificate is committed as [`quickgesture-cert.pem`](quickgesture-cert.pem) and its SHA-256 fingerprint is listed in the README. Check any downloaded APK with:
+
+```bash
+apksigner verify --print-certs QuickGesturePlus-<version>-release.apk
+```
+
+The signer certificate SHA-256 must match `a511d458487825b9daa9185720ce8a9478fb2ec6dace61519e0f0aeb6ce2b23d`. Private signing keys are never stored in this repository.
+
+This project requests no `INTERNET` permission, operates no cloud service, and has no bug-bounty program.

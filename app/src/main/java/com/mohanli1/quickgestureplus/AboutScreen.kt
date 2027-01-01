@@ -153,7 +153,7 @@ fun AboutTab(
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    text = "把背部轻敲 / AI 键变成 URL Scheme 快捷启动（默认 likejz://ai-scan）。纯本地运行，配置与日志只保存在本机。",
+                    text = "把背部轻敲 / AI 键变成 URL Scheme 快捷启动（默认 likejz://ai-scan）。核心功能纯本地运行，配置与日志只保存在本机；仅检查更新 / 下载安装包时联网。",
                     fontSize = 12.sp,
                     lineHeight = 18.sp,
                     color = summaryColor

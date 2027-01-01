@@ -1,6 +1,6 @@
 # 快捷手势+
 
-**Android 8.0+ 的「轻敲 / 手势 → URL Scheme」快捷启动工具**（Miuix UI），纯本地运行；除「检查更新」访问 Gitee / GitHub Releases 外不联网。
+**Android 8.0+ 的「轻敲 / 手势 → URL Scheme」快捷启动工具**（Miuix UI），核心功能纯本地运行；仅「检查更新 / 下载安装包」时访问 Gitee / GitHub Releases 联网（为此申请 `INTERNET` 权限），不上传任何本机数据。
 
 把系统手势（小米 / Redmi HyperOS 的背部轻敲，或其他系统的快捷方式、手势映射、自动化触发）变成打开任意 URL Scheme 的快捷指令（默认 `likejz://ai-scan`）。不需要 Root 即可使用；可选 Root / Shizuku 保活无障碍。
 
@@ -46,7 +46,7 @@ apksigner verify --print-certs QuickGesturePlus-v4.0-release.apk
 |---|---|---|
 | 触发后动作 | 发送自定义 HTTP 请求 | 打开任意 URL Scheme（默认 `likejz://ai-scan`） |
 | 适用设备 | 小米 / Redmi 背部轻敲（静音） | 方式 A 适用于任意 Android 8.0+ 触发源；方式 B 监听静音广播（HyperOS 原生适配） |
-| 网络权限 | 需要联网 | **不申请 `INTERNET` 权限，全程离线** |
+| 网络权限 | 触发动作需要联网 | **核心功能离线；申请 `INTERNET` 仅用于检查更新 / 下载安装包** |
 | 界面 | 传统布局 | Miuix（HyperOS 风格）Compose UI，深浅色自适应 |
 | 触发方式 | 固定 | 应用内切换「静音触发」/「打开应用跳转」 |
 | 无障碍保活 | 无 | Root / Shizuku 守护脚本、开机自启、一键修复 |
@@ -59,7 +59,7 @@ apksigner verify --print-certs QuickGesturePlus-v4.0-release.apk
 - **方式 B**：系统把绑定动作执行后切换铃声模式，发出 `RINGER_MODE_CHANGED_ACTION` 广播。本应用的无障碍服务监听该广播，识别到触发后还原触发前的铃声，再用 `Intent.VIEW` 打开你设置的 URL Scheme。
 - **方式 A**：触发源直接把「快捷手势+」作为目标（支持「打开应用」的系统快捷手势 / 背部轻敲、系统快捷方式、其他应用或自动化调用 `hycustomjump://jump`）。本应用的透明入口收到启动后直接静默执行 URL Scheme 并退出，不依赖无障碍服务。
 
-本应用不读取传感器、不截图、不依赖 HTTP；除方式 B 的铃声广播与误触过滤外不读取任何无障碍事件（`canRetrieveWindowContent=false`）；没有网络权限。
+本应用不读取传感器、不截图、触发动作不依赖 HTTP；除方式 B 的铃声广播与误触过滤外不读取任何无障碍事件（`canRetrieveWindowContent=false`）。`INTERNET` 权限仅用于检查更新 / 下载安装包（访问 Gitee / GitHub Releases），除此之外不联网、不上传任何本机数据。
 
 ## 功能
 

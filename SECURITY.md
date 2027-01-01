@@ -39,4 +39,4 @@ apksigner verify --print-certs QuickGesturePlus-<version>-release.apk
 
 The signer certificate SHA-256 must match `a511d458487825b9daa9185720ce8a9478fb2ec6dace61519e0f0aeb6ce2b23d`. Private signing keys are never stored in this repository.
 
-This project requests no `INTERNET` permission, operates no cloud service, and has no bug-bounty program.
+This project requests the `INTERNET` permission only to check for updates and download release APKs from Gitee / GitHub Releases; it uploads no user data, operates no cloud service, and has no bug-bounty program.
